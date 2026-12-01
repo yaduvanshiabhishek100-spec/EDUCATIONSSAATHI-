@@ -850,16 +850,14 @@ export const HomeHub: React.FC<HomeHubProps> = ({
       </section>
 
       {/* Official Community Channels (WhatsApp · YouTube · Instagram) */}
-      <section className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              Join Educations Saathi Official Channels
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Get daily board notes, live revision alerts, scholarships &amp; free PDF updates on WhatsApp, YouTube &amp; Instagram.
-            </p>
-          </div>
+      <section className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            Join Educations Saathi Official Channels
+          </h2>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Daily notes, revision alerts &amp; updates on WhatsApp, YouTube &amp; Instagram.
+          </p>
         </div>
         <SocialLinksBar variant="cards" />
       </section>

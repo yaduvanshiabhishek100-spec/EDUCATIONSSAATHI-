@@ -8,7 +8,18 @@ const RAW_API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\
 
 export function apiUrl(path: string): string {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  return RAW_API_BASE ? `${RAW_API_BASE}${cleanPath}` : cleanPath;
+  if (RAW_API_BASE) {
+    return `${RAW_API_BASE}${cleanPath}`;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.location.hostname.endsWith('.vercel.app') &&
+    cleanPath.startsWith('/api/') &&
+    !cleanPath.startsWith('/api/index')
+  ) {
+    return `/api/index?route=${encodeURIComponent(cleanPath)}`;
+  }
+  return cleanPath;
 }
 
 export async function safeJsonResponse<T>(resp: Response): Promise<{ ok: boolean; data: T | null; errorText?: string }> {

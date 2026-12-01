@@ -1,5 +1,14 @@
 {
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "data/**"
+    }
+  },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?route=/api/$1"
+    },
     {
       "source": "/((?!api/|assets/|src/assets/|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|google[a-zA-Z0-9]+\\.html).*)",
       "destination": "/index.html"

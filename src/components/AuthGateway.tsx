@@ -407,11 +407,11 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
           </section>
         </div>
         {/* Official Social Channels */}
-        <section className="pt-2 space-y-3">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 text-center">
-            Join Educations Saathi Official Channels
+        <section className="pt-2 flex flex-col items-center gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-center">
+            Official Channels
           </p>
-          <SocialLinksBar variant="cards" />
+          <SocialLinksBar variant="cards" className="justify-center" />
         </section>
       </div>
 

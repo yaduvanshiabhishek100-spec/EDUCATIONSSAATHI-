@@ -224,7 +224,16 @@ const DATA_DIR = IS_VERCEL ? '/tmp' : path.resolve(process.cwd(), 'data');
 const STORE_PATH = IS_VERCEL
   ? path.resolve('/tmp', 'educations-saathi-store.json')
   : path.resolve(DATA_DIR, 'store.json');
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ||
+  (IS_VERCEL
+    ? crypto
+        .createHash('sha256')
+        .update(
+          `es-vercel-${process.env.ADMIN_PASSCODE || 'default'}-${process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'educationssaathi'}`
+        )
+        .digest('hex')
+    : crypto.randomBytes(32).toString('hex'));
 const IMAGE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 
 function createDefaultStore(): StoreData {
@@ -2427,6 +2436,26 @@ function parsePastedQaText(rawText: string): Array<{ question: string; answer: s
 
 export function createApiApp(): express.Express {
   const app = express();
+  app.use((req, _res, next) => {
+    try {
+      const parsed = new URL(req.url || '/', 'http://localhost');
+      const routeParam = parsed.searchParams.get('route') || parsed.searchParams.get('__path');
+      if (routeParam) {
+        parsed.searchParams.delete('route');
+        parsed.searchParams.delete('__path');
+        const normalized = routeParam.startsWith('/api/')
+          ? routeParam
+          : `/api/${routeParam.replace(/^\/+/, '')}`;
+        const extraQs = parsed.searchParams.toString();
+        req.url = extraQs
+          ? `${normalized}${normalized.includes('?') ? '&' : '?'}${extraQs}`
+          : normalized;
+      }
+    } catch {
+      // ignore invalid URLs
+    }
+    next();
+  });
   app.use(express.json({ limit: '12mb' }));
 
   app.use((req, res, next) => {
