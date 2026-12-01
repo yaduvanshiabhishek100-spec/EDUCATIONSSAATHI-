@@ -1,0 +1,6 @@
+{
+  "name": "Educations Saathi",
+  "description": "Bilingual Class 1-12 learning platform with Doubt Saathi AI, board notes, 10-year PYQs, timed mock tests, direct UPI payments, and web admin dashboard.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,212 @@
+{
+  "adminUserId": "narendramodi91@gamil.com",
+  "adminPassHash": null,
+  "whatsappSupportNumber": null,
+  "upiConfig": {
+    "upiId": "educationssaathi@upi",
+    "merchantName": "Educations Saathi Learning",
+    "qrImageDataUrl": null
+  },
+  "plans": [
+    {
+      "id": "plan-free",
+      "name": "Free Foundation",
+      "audience": "For daily chapter exploration",
+      "durationDays": 0,
+      "priceInr": 0,
+      "originalPriceInr": 0,
+      "features": [
+        "Core Class 1–12 NCERT chapter summaries",
+        "5 Doubt Saathi AI questions per day",
+        "Standard practice quizzes & Formula Book"
+      ]
+    },
+    {
+      "id": "plan-monthly",
+      "name": "Monthly Saathi Pro",
+      "audience": "For focused exam months",
+      "durationDays": 30,
+      "priceInr": 99,
+      "originalPriceInr": 199,
+      "features": [
+        "Unlimited Doubt Saathi AI (Text, Photo & Voice)",
+        "All Class 1–12 Notes + Topper Handwritten Sheets",
+        "10-Year Solved PYQs & Offline PDF Mode"
+      ],
+      "badge": "Popular"
+    },
+    {
+      "id": "plan-yearly",
+      "name": "Yearly Board Topper",
+      "audience": "For full-year mastery & mock tests",
+      "durationDays": 365,
+      "priceInr": 599,
+      "originalPriceInr": 1499,
+      "features": [
+        "Everything in Monthly Pro for 12 months",
+        "Unlimited Board Mock Tests with Rank Analysis",
+        "Parent Progress Digest & Priority Doubt Support"
+      ],
+      "badge": "Best Value"
+    },
+    {
+      "id": "plan-subject",
+      "name": "Single Subject Pass",
+      "audience": "For targeted subject boost",
+      "durationDays": 90,
+      "priceInr": 49,
+      "originalPriceInr": 99,
+      "features": [
+        "Full access to 1 chosen subject for 90 days",
+        "Chapter Notes, PYQs & Topic MCQ Bank",
+        "Formula Sheets & Revision Flashcards"
+      ]
+    },
+    {
+      "id": "plan-combo",
+      "name": "Sibling Class Combo",
+      "audience": "For 2–3 classes on one device",
+      "durationDays": 180,
+      "priceInr": 299,
+      "originalPriceInr": 599,
+      "features": [
+        "Multi-profile unlock for up to 3 classes",
+        "All Boards: CBSE, ICSE & State Boards",
+        "Full Offline Notes & Sample Paper Vault"
+      ]
+    }
+  ],
+  "coupons": [
+    {
+      "code": "SAATHI20",
+      "discountPercent": 20,
+      "maxDiscountInr": 150,
+      "active": true,
+      "label": "20% Student Welcome"
+    },
+    {
+      "code": "FESTIVE50",
+      "discountPercent": 50,
+      "maxDiscountInr": 250,
+      "active": true,
+      "label": "50% Festive Board Offer"
+    }
+  ],
+  "payments": [
+    {
+      "id": "pay-sample-1",
+      "studentId": "stu-aarav",
+      "studentName": "Aarav Sharma",
+      "planId": "plan-yearly",
+      "planName": "Yearly Board Topper",
+      "amountInr": 479,
+      "couponCode": "SAATHI20",
+      "utr": "431982741055",
+      "upiApp": "PhonePe",
+      "screenshotDataUrl": null,
+      "status": "pending",
+      "createdAt": "2026-11-29T08:52:23.783Z"
+    }
+  ],
+  "students": [
+    {
+      "id": "stu-aarav",
+      "name": "Aarav Sharma",
+      "classNum": 10,
+      "board": "CBSE",
+      "isPremium": false,
+      "premiumPlanName": null,
+      "premiumExpiresAt": null,
+      "blocked": false,
+      "coins": 420,
+      "streakDays": 7,
+      "referralCode": "SAATHI-AARAV10"
+    },
+    {
+      "id": "stu-ananya",
+      "name": "Ananya Verma",
+      "classNum": 12,
+      "board": "UP Board",
+      "isPremium": true,
+      "premiumPlanName": "Yearly Board Topper",
+      "premiumExpiresAt": "2027-07-27T09:52:23.783Z",
+      "blocked": false,
+      "coins": 960,
+      "streakDays": 14,
+      "referralCode": "SAATHI-ANANYA12"
+    }
+  ],
+  "banners": [
+    {
+      "id": "ban-1",
+      "title": "Board Exam Sprint 2027 — 10-Year Solved PYQs Live",
+      "subtitle": "Use code FESTIVE50 for 50% off Direct UPI Plans — zero gateway charges.",
+      "ctaLabel": "Explore Plans",
+      "targetTab": "premium",
+      "active": true
+    }
+  ],
+  "notifications": [
+    {
+      "id": "notif-1",
+      "title": "New Class 10 Science Sample Paper Added",
+      "message": "Competency-based 2026–27 pattern questions with marking scheme are now available in Library.",
+      "targetClass": "all",
+      "createdAt": "2026-11-29T07:52:23.783Z"
+    }
+  ],
+  "customNotes": [],
+  "customPyqs": [],
+  "customMcqs": [],
+  "customQas": [],
+  "featureControls": {
+    "modules": {
+      "doubtAi": "enabled",
+      "notesLibrary": "enabled",
+      "pyqPapers": "enabled",
+      "qaBank": "enabled",
+      "mcqQuiz": "enabled",
+      "scienceLabs": "enabled",
+      "mathsTools": "enabled",
+      "vocabAndLanguages": "enabled",
+      "studyPlanner": "enabled",
+      "codingAndGk": "enabled",
+      "examStudio": "enabled",
+      "featureAtlas": "enabled",
+      "directUpiPremium": "enabled",
+      "whatsappSupport": "enabled"
+    },
+    "aiControls": {
+      "allowImageUpload": true,
+      "allowVoiceInput": true,
+      "allowLongNotes": true,
+      "maxMcqQuestions": 15
+    },
+    "platformControls": {
+      "maintenanceBanner": "",
+      "enableCoinsAndRewards": true,
+      "chapterCoinReward": 25,
+      "allowedBoards": [
+        "CBSE",
+        "ICSE",
+        "UP Board",
+        "Bihar Board",
+        "MP Board",
+        "Rajasthan Board",
+        "Maharashtra Board"
+      ],
+      "minClass": 1,
+      "maxClass": 12
+    }
+  },
+  "supportTickets": [],
+  "auditLogs": [
+    {
+      "id": "audit-init",
+      "actor": "System",
+      "action": "STORE_INITIALIZED",
+      "detail": "Educations Saathi platform initialized with default CBSE/State Board catalog and UPI configuration.",
+      "timestamp": "2026-11-29T09:52:23.783Z"
+    }
+  ]
+}

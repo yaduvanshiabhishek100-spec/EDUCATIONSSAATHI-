@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.rainbow-border {
+  background: linear-gradient(90deg, #ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7);
+}
+
+.rainbow-text {
+  background-image: linear-gradient(90deg, #dc2626 0%, #ea580c 16%, #ca8a04 32%, #16a34a 50%, #0891b2 68%, #2563eb 84%, #9333ea 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .rainbow-text {
+  background-image: linear-gradient(90deg, #f87171 0%, #fb923c 16%, #facc15 32%, #4ade80 50%, #22d3ee 68%, #60a5fa 84%, #c084fc 100%);
+}
+
+/* Smooth print styling for payment receipts & notes */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

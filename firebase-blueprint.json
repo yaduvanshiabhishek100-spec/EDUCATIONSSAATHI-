@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Authenticated student profile linked to Google Sign-In UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email of the student (owner/admin readable only).",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google profile photo URL.",
+          "maxLength": 500
+        },
+        "classNum": {
+          "type": "integer",
+          "description": "Active student class between 1 and 12."
+        },
+        "board": {
+          "type": "string",
+          "description": "Selected education board (CBSE, ICSE, State Boards).",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "stream": {
+          "type": "string",
+          "description": "Academic stream (Science, Commerce, Arts, General).",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Earned Saathi study coins."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Daily study streak count."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Most recent login ISO timestamp."
+        },
+        "lastLogoutAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Most recent explicit logout ISO timestamp."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "classNum",
+        "board",
+        "coins",
+        "streakDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentLoginSession": {
+      "title": "StudentLoginSession",
+      "description": "Persistent student login and logout session record storing name, email, login date/time, and logout date/time.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Session document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Student full name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Student Gmail address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "classNum": {
+          "type": "integer",
+          "description": "Class number (1-12)."
+        },
+        "board": {
+          "type": "string",
+          "description": "Selected board.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "stream": {
+          "type": "string",
+          "description": "Selected academic stream.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["online", "logged_out"],
+          "description": "Current session state."
+        },
+        "loginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when student logged in."
+        },
+        "logoutAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "ISO timestamp when student logged out, or null while active."
+        },
+        "deviceInfo": {
+          "type": "string",
+          "description": "Short browser/device platform info.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "name",
+        "email",
+        "classNum",
+        "board",
+        "status",
+        "loginAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Server-managed administrator membership record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Administrator Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "description": "Administrator role label.",
+          "maxLength": 40
+        }
+      },
+      "required": ["uid", "role"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student learning profiles created via Google Sign-In."
+    },
+    "/login_history/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudentLoginSession" },
+      "description": "Persistent student login and logout session logs."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Trusted administrator membership documents."
+    }
+  }
+}

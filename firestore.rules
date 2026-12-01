@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'yaduvanshiabhishek100@gmail.com'
+      );
+    }
+
+    function isValidStudentProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'classNum', 'board', 'coins', 'streakDays', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'classNum', 'board', 'stream', 'coins', 'streakDays', 'lastLoginAt', 'lastLogoutAt', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.classNum is int && data.classNum >= 1 && data.classNum <= 12
+        && data.board is string && data.board.size() >= 2 && data.board.size() <= 32
+        && (!('stream' in data) || (data.stream is string && data.stream in ['Science', 'Commerce', 'Arts', 'General']))
+        && data.coins is int && data.coins >= 0 && data.coins <= 1000000
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650
+        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64))
+        && (!('lastLogoutAt' in data) || data.lastLogoutAt == null || (data.lastLogoutAt is string && data.lastLogoutAt.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoginSession(data, sessionId) {
+      return data.keys().hasAll(['id', 'studentId', 'name', 'email', 'classNum', 'board', 'status', 'loginAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'studentId', 'name', 'email', 'classNum', 'board', 'stream', 'status', 'loginAt', 'logoutAt', 'deviceInfo', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == sessionId && isValidId(data.id)
+        && data.studentId is string && isValidId(data.studentId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.classNum is int && data.classNum >= 1 && data.classNum <= 12
+        && data.board is string && data.board.size() >= 2 && data.board.size() <= 32
+        && (!('stream' in data) || (data.stream is string && data.stream in ['Science', 'Commerce', 'Arts', 'General']))
+        && data.status is string && data.status in ['online', 'logged_out']
+        && data.loginAt is string && data.loginAt.size() >= 10 && data.loginAt.size() <= 64
+        && (!('logoutAt' in data) || data.logoutAt == null || (data.logoutAt is string && data.logoutAt.size() <= 64))
+        && (!('deviceInfo' in data) || (data.deviceInfo is string && data.deviceInfo.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (isOwner(studentId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(studentId)
+        && isOwner(studentId)
+        && isValidStudentProfile(incoming(), studentId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(studentId)
+        && isValidStudentProfile(incoming(), studentId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(studentId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'classNum', 'board', 'stream', 'coins', 'streakDays', 'lastLoginAt', 'lastLogoutAt', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    match /login_history/{sessionId} {
+      allow get: if isValidId(sessionId) && (isAdmin() || (isSignedIn() && existing().studentId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(sessionId)
+        && incoming().studentId == request.auth.uid
+        && isValidLoginSession(incoming(), sessionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(sessionId)
+        && isValidLoginSession(incoming(), sessionId)
+        && incoming().studentId == existing().studentId
+        && incoming().email == existing().email
+        && incoming().loginAt == existing().loginAt
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().studentId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'classNum', 'board', 'stream', 'status', 'logoutAt', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+  }
+}
