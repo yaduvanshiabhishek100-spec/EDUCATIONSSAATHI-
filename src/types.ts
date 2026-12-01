@@ -12,7 +12,7 @@ export type BoardName =
 
 export type AcademicStream = 'Science' | 'Commerce' | 'Arts' | 'General';
 
-export type NavTab = 'home' | 'ai' | 'library' | 'practice' | 'features' | 'premium' | 'admin';
+export type NavTab = 'home' | 'ai' | 'library' | 'practice' | 'advanced' | 'features' | 'premium' | 'admin';
 
 export interface FeatureDeepLink {
   subTool?: string;
@@ -22,11 +22,44 @@ export interface FeatureDeepLink {
   labTab?: 'ohms' | 'optics' | 'ph' | 'biology';
   libraryTab?: 'notes' | 'pyq' | 'qa' | 'videos' | 'forum' | 'saved';
   geoMode?: 'parabola' | 'triangle' | 'mensuration';
-  formulaSubject?: 'All' | 'Mathematics' | 'Physics' | 'Chemistry';
+  formulaSubject?: 'All' | 'Mathematics' | 'Physics' | 'Chemistry' | 'Science' | 'Commerce';
   formulaClass?: number | 'all';
+  advancedTool?: AdvancedFeatureId;
   fromPath?: 'features-chemistry';
   nonce: number;
 }
+
+export type AdvancedFeatureId =
+  | 'weakness_detector'
+  | 'adaptive_learning'
+  | 'revision_scheduler'
+  | 'question_paper'
+  | 'concept_map'
+  | 'learning_path'
+  | 'voice_tutor'
+  | 'recommendations'
+  | 'ai_flashcards'
+  | 'chapter_summary'
+  | 'concept_simplifier'
+  | 'diagram_explainer'
+  | 'formula_assistant'
+  | 'vocab_builder'
+  | 'examples_lab'
+  | 'certificates'
+  | 'time_trainer'
+  | 'answer_writing'
+  | 'difficulty_selector'
+  | 'readiness_score'
+  | 'science_experiments'
+  | 'maths_lab'
+  | 'history_timeline'
+  | 'puzzles'
+  | 'map_learning'
+  | 'study_groups'
+  | 'doubt_forum'
+  | 'badges'
+  | 'offline_sync'
+  | 'multilingual';
 
 export interface DoubtAutoQuery {
   prompt: string;
@@ -52,6 +85,7 @@ export type PracticeToolId =
   | 'gk_atlas'
   | 'exam_studio'
   | 'top_edu'
+  | 'top_100_essential'
   | 'edu_30_plus'
   | 'top_20_edu'
   | 'premium_12_suite';
@@ -193,6 +227,10 @@ export interface FeatureControlConfig {
     directUpiPremium: FeatureControlMode;
     whatsappSupport: FeatureControlMode;
     paidBatches?: FeatureControlMode;
+    advancedAiSuite?: FeatureControlMode;
+    forumAndGroups?: FeatureControlMode;
+    offlineDownloads?: FeatureControlMode;
+    certificates?: FeatureControlMode;
   };
   aiControls: {
     allowImageUpload: boolean;
@@ -207,6 +245,9 @@ export interface FeatureControlConfig {
     allowedBoards: BoardName[];
     minClass: number;
     maxClass: number;
+    certificateMinAccuracy?: number;
+    requireChapterCompleteForCert?: boolean;
+    offlinePackLimit?: number;
   };
 }
 
@@ -238,7 +279,7 @@ export interface FlashcardItem {
 
 export interface FormulaEntry {
   id: string;
-  subject: 'Mathematics' | 'Physics' | 'Chemistry';
+  subject: 'Mathematics' | 'Physics' | 'Chemistry' | 'Science' | 'Commerce';
   classNum?: number;
   chapter?: string;
   chapterHi?: string;
@@ -249,6 +290,120 @@ export interface FormulaEntry {
   expression: string;
   variables: string;
   variablesHi?: string;
+  meaning?: string;
+  meaningHi?: string;
+  units?: string;
+  derivation?: string;
+  derivationHi?: string;
+  solvedExample?: string;
+  solvedExampleHi?: string;
+  practiceQuestion?: string;
+  practiceAnswer?: string;
+  commonMistake?: string;
+  commonMistakeHi?: string;
+}
+
+export interface QuizAttemptTelemetry {
+  id: string;
+  studentId: string;
+  subject: string;
+  chapter: string;
+  topic: string;
+  difficulty: 'Easy' | 'Medium' | 'Hard';
+  correct: boolean;
+  timeSpentSec: number;
+  createdAt: string;
+}
+
+export interface RevisionPlanItem {
+  id: string;
+  studentId: string;
+  subject: string;
+  chapter: string;
+  nextDueDate: string;
+  intervalDays: number;
+  completedCount: number;
+  lastReviewedAt?: string;
+  status: 'due' | 'upcoming' | 'completed';
+}
+
+export interface IssuedCertificateRecord {
+  id: string;
+  certificateId: string;
+  studentId: string;
+  studentName: string;
+  classNum: number;
+  board: string;
+  subject: string;
+  chapterOrCourse: string;
+  accuracyPercent: number;
+  issuedAt: string;
+  status: 'valid' | 'revoked';
+}
+
+export interface ForumReplyRecord {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRole: 'student' | 'teacher' | 'ai_mentor' | 'admin';
+  text: string;
+  helpfulCount: number;
+  createdAt: string;
+}
+
+export interface ForumPostRecord {
+  id: string;
+  authorId: string;
+  authorName: string;
+  classNum: number;
+  board: string;
+  subject: string;
+  chapter: string;
+  question: string;
+  imageDataUrl?: string | null;
+  replies: ForumReplyRecord[];
+  helpfulVotes: number;
+  reportedCount: number;
+  hiddenByAdmin?: boolean;
+  createdAt: string;
+}
+
+export interface StudyGroupPostRecord {
+  id: string;
+  authorId: string;
+  authorName: string;
+  text: string;
+  resourceTitle?: string;
+  reported?: boolean;
+  createdAt: string;
+}
+
+export interface StudyGroupRecord {
+  id: string;
+  name: string;
+  subject: string;
+  chapter: string;
+  classNum: number;
+  board: string;
+  goal: string;
+  memberIds: string[];
+  posts: StudyGroupPostRecord[];
+  hiddenByAdmin?: boolean;
+  createdAt: string;
+}
+
+export interface AiContentReviewRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  featureType: string;
+  classNum: number;
+  board: string;
+  subject: string;
+  promptPreview: string;
+  outputPreview: string;
+  status: 'approved' | 'pending' | 'flagged';
+  createdAt: string;
 }
 
 export interface ElementData {

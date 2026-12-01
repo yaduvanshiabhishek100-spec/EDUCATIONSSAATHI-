@@ -63,6 +63,7 @@ interface AllFeaturesDirectoryViewProps {
 const ITEMS_PER_PAGE = 60;
 
 const CAT_GRADIENT: Record<Exclude<AllFeatureCategory, 'All'>, string> = {
+  'Top 10 (100% Features)': 'from-emerald-600 via-teal-500 to-sky-500',
   '52+ Edu Lab': 'from-violet-600 to-fuchsia-600',
   '20 Top Boosters': 'from-rose-500 to-orange-500',
   'Top 10 Study Lab': 'from-indigo-600 to-cyan-500',
@@ -114,13 +115,13 @@ export const AllFeaturesDirectoryView: React.FC<AllFeaturesDirectoryViewProps> =
 
   // Path inside Features: 'root' | 'chemistry' | 'formula_box'
   const [activePathMode, setActivePathMode] = useState<'root' | 'chemistry' | 'formula_box'>('root');
-  const [boxSubject, setBoxSubject] = useState<'Chemistry' | 'Physics' | 'Mathematics'>('Chemistry');
+  const [boxSubject, setBoxSubject] = useState<'Chemistry' | 'Physics' | 'Mathematics' | 'Science' | 'Commerce'>('Chemistry');
   const [boxClass, setBoxClass] = useState<number | 'all'>('all');
   const [boxChapter, setBoxChapter] = useState<string>('All');
   const [boxSearch, setBoxSearch] = useState('');
 
   const openFormulaBoxInsideFeatures = (
-    subject: 'Chemistry' | 'Physics' | 'Mathematics',
+    subject: 'Chemistry' | 'Physics' | 'Mathematics' | 'Science' | 'Commerce',
     cls: number | 'all' = 'all'
   ) => {
     setBoxSubject(subject);
@@ -219,6 +220,7 @@ export const AllFeaturesDirectoryView: React.FC<AllFeaturesDirectoryViewProps> =
   const categoryCounts = useMemo(() => {
     const counts: Record<AllFeatureCategory, number> = {
       All: combinedFeatures.length,
+      'Top 10 (100% Features)': 0,
       '52+ Edu Lab': 0,
       '20 Top Boosters': 0,
       'Top 10 Study Lab': 0,
@@ -783,15 +785,19 @@ export const AllFeaturesDirectoryView: React.FC<AllFeaturesDirectoryViewProps> =
               <div>
                 <p className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                   {isHi
-                    ? `होम › फ़ीचर्स › ${boxSubject} सूत्र (कक्षा 6 से 12)`
-                    : `Home › Features › ${boxSubject} Formula Box (Class 6 to 12)`}
+                    ? `होम › फ़ीचर्स › ${boxSubject} सूत्र (कक्षा 1 से 12)`
+                    : `Home › Features › ${boxSubject} Formula Box (Class 1 to 12)`}
                 </p>
                 <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
                   {boxSubject === 'Chemistry'
-                    ? isHi ? 'रसायन विज्ञान सूत्र (कक्षा 6 से 12 — अध्याय-वार)' : 'Chemistry Formula Box (Class 6–12, Chapter-wise)'
+                    ? isHi ? 'रसायन विज्ञान सूत्र (कक्षा 6 से 12 — A–Z)' : 'Chemistry Formula Box (Class 6–12, A–Z Chapters)'
                     : boxSubject === 'Physics'
-                    ? isHi ? 'भौतिक विज्ञान सूत्र (कक्षा 6 से 12 — अध्याय-वार)' : 'Physics Formula Box (Class 6–12, Chapter-wise)'
-                    : isHi ? 'गणित सूत्र (कक्षा 6 से 12 — अध्याय-वार)' : 'Maths Formula Box (Class 6–12, Chapter-wise)'}
+                    ? isHi ? 'भौतिक विज्ञान सूत्र (कक्षा 6 से 12 — A–Z)' : 'Physics Formula Box (Class 6–12, A–Z Chapters)'
+                    : boxSubject === 'Science'
+                    ? isHi ? 'विज्ञान / EVS सूत्र (कक्षा 1 से 5 — A–Z)' : 'Science / EVS Formula Box (Class 1–5, A–Z)'
+                    : boxSubject === 'Commerce'
+                    ? isHi ? 'वाणिज्य एवं अर्थशास्त्र सूत्र (कक्षा 11–12)' : 'Commerce & Economics Formulas (Class 11–12)'
+                    : isHi ? 'गणित सूत्र (कक्षा 1 से 12 — A–Z अध्याय-वार)' : 'Maths Formula Box (Class 1–12, A–Z Chapters)'}
                 </h3>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -818,9 +824,9 @@ export const AllFeaturesDirectoryView: React.FC<AllFeaturesDirectoryViewProps> =
               </div>
             </div>
 
-            {/* Subject switch + Class 6-12 pills + Chapter filter + Search */}
+            {/* Subject switch + Class 1-12 pills + Chapter filter + Search */}
             <div className="flex flex-wrap gap-1.5">
-              {(['Chemistry', 'Physics', 'Mathematics'] as const).map((sub) => (
+              {(['Mathematics', 'Physics', 'Chemistry', 'Science', 'Commerce'] as const).map((sub) => (
                 <button
                   key={sub}
                   type="button"
@@ -852,9 +858,9 @@ export const AllFeaturesDirectoryView: React.FC<AllFeaturesDirectoryViewProps> =
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {isHi ? 'सभी कक्षा (6–12)' : 'All Classes (6–12)'}
+                {isHi ? 'सभी कक्षा (1–12)' : 'All Classes (1–12)'}
               </button>
-              {[6, 7, 8, 9, 10, 11, 12].map((cls) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((cls) => (
                 <button
                   key={cls}
                   type="button"
@@ -862,7 +868,7 @@ export const AllFeaturesDirectoryView: React.FC<AllFeaturesDirectoryViewProps> =
                     setBoxClass(cls);
                     setBoxChapter('All');
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
                     boxClass === cls
                       ? 'bg-amber-600 text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'

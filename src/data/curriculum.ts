@@ -1,4 +1,4 @@
-import { CLASS_6_TO_12_FORMULAS } from './classFormulasData.ts';
+import { ALL_CLASS_FORMULAS } from './allClassFormulas.ts';
 import { PERIODIC_ELEMENTS_118 } from './periodicTable118.ts';
 import type {
   AcademicStream,
@@ -1118,7 +1118,7 @@ export const INITIAL_FLASHCARDS: FlashcardItem[] = [
   },
 ];
 
-export const FORMULAS: FormulaEntry[] = CLASS_6_TO_12_FORMULAS;
+export const FORMULAS: FormulaEntry[] = ALL_CLASS_FORMULAS;
 
 export const PERIODIC_ELEMENTS: ElementData[] = PERIODIC_ELEMENTS_118;
 

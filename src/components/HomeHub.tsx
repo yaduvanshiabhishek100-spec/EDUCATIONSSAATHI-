@@ -124,6 +124,31 @@ export const HomeHub: React.FC<HomeHubProps> = ({
       iconText: 'text-white',
     },
     {
+      moduleKey: 'advancedAiSuite',
+      title: '30 Advanced AI & Exam Suite',
+      desc: 'AI Weakness Detector, Adaptive Quiz, Question Paper Generator, Voice Tutor, Certificates, Labs & Peer Study Groups.',
+      icon: GraduationCap,
+      action: () => onNavigate('advanced'),
+      meta: '30 Complete Features · Class 1–12 · CBSE/BSEB/JAC',
+      gradient: 'from-indigo-600 via-purple-600 to-pink-600',
+      surface: 'bg-indigo-50/80 dark:bg-indigo-950/35 border-indigo-200 dark:border-indigo-800/70',
+      iconText: 'text-white',
+    },
+    {
+      moduleKey: 'mathsTools',
+      title: 'Class 1–12 A–Z Formula Vault',
+      desc: 'Chapter-wise A-to-Z formulas for Maths, Physics, Chemistry, Science & Commerce with derivations & common mistakes.',
+      icon: TrendingUp,
+      action: () => {
+        onOpenTool('formulas');
+        onNavigate('practice');
+      },
+      meta: 'Class 1 to 12 · Chapter-Wise A–Z',
+      gradient: 'from-sky-600 to-indigo-600',
+      surface: 'bg-sky-50/75 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800/70',
+      iconText: 'text-white',
+    },
+    {
       moduleKey: 'notesLibrary',
       title: 'Chapter Notes & Topper Vault',
       desc: 'NCERT & State Board structured summaries, formulas & key diagrams.',
@@ -272,6 +297,20 @@ export const HomeHub: React.FC<HomeHubProps> = ({
       meta: 'CGPA Predictor · Writing Studio',
       gradient: 'from-emerald-500 to-lime-600',
       surface: 'bg-emerald-50/75 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70',
+      iconText: 'text-white',
+    },
+    {
+      moduleKey: 'featureAtlas',
+      title: 'Top Features 100% (10 New Essential Tools)',
+      desc: 'Commerce ratios, Arts history quiz, Econ elasticity, exam time split, CGPA, NCERT keywords & practical checklist.',
+      icon: Sparkles,
+      action: () => {
+        onOpenTool('top_100_essential');
+        onNavigate('practice');
+      },
+      meta: '10 Top 100% Free Tools · Science, Commerce & Arts',
+      gradient: 'from-emerald-600 via-teal-500 to-sky-500',
+      surface: 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70',
       iconText: 'text-white',
     },
     {

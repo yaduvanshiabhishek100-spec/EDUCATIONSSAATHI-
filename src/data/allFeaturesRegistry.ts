@@ -30,6 +30,7 @@ import type {
 
 export type AllFeatureCategory =
   | 'All'
+  | 'Top 10 (100% Features)'
   | '52+ Edu Lab'
   | '20 Top Boosters'
   | 'Top 10 Study Lab'
@@ -79,6 +80,19 @@ const TOP_TEN_ITEMS: Array<{ key: string; title: string; subtitle: string }> = [
   { key: 'revision_plan', title: 'Spaced-Repetition Revision Scheduler', subtitle: 'Auto Day-1, Day-3, Day-7, Day-21 memory retention calendar' },
   { key: 'constitution', title: 'Constitution Articles & Amendments Finder', subtitle: 'Search Articles 14–51A, Fundamental Duties & key Amendments' },
   { key: 'mistake_log', title: 'Mistake Log & Weak-Topic Notebook', subtitle: 'Track and fix silly numerical/concept errors before board exams' },
+];
+
+const TOP_100_ESSENTIAL_ITEMS: Array<{ subTool: string; title: string; subtitle: string }> = [
+  { subTool: 'commerce_ratios', title: 'Commerce Accountancy Financial Ratio Solver', subtitle: 'Calculate Current Ratio, Quick Ratio, Working Capital & Net Profit Margin' },
+  { subTool: 'arts_timeline', title: 'Arts & Humanities History Era Timeline & Quiz', subtitle: 'Revise Ancient, Medieval, Modern India & World History milestones + Coins' },
+  { subTool: 'economics_elasticity', title: 'Economics Elasticity (Ed) & Multiplier (K) Lab', subtitle: 'Compute Price Elasticity of Demand, MPS & Keynesian Investment Multiplier' },
+  { subTool: 'morning_capsule', title: 'Daily 5-Minute Morning Revision Capsule', subtitle: 'Bilingual Science, Maths, Commerce & Arts exam gold-nuggets (+10 Coins)' },
+  { subTool: 'exam_time_split', title: 'Exam Hall Time & Question Split Strategy Calc', subtitle: 'Auto-plan exact minutes for MCQs, Short & Long answers + revision buffer' },
+  { subTool: 'ncert_keywords', title: 'NCERT Exact Board Keyword & Definition Bank', subtitle: 'High-scoring marking-scheme keywords for Physics, Chemistry, Biology, Commerce & SST' },
+  { subTool: 'percentage_cgpa', title: 'Board Percentage, CGPA & Target Marks Calculator', subtitle: 'Compute %, CBSE CGPA (÷ 9.5) & exact marks needed to reach 90%/95% goal' },
+  { subTool: 'priority_matrix', title: 'Smart Chapter Study Priority Matrix', subtitle: 'Rank chapters by Board Weightage vs Confidence score to study smartly' },
+  { subTool: 'word_limit_meter', title: 'Bilingual Essay & Paragraph Word-Limit Meter', subtitle: 'Live word counter and CBSE/State Board 80–200 word limit checker' },
+  { subTool: 'practical_checklist', title: 'Board Practical File, Project & Viva Checklist', subtitle: 'Track 20/30 internal assessment marks, diagrams, lab index & viva prep' },
 ];
 
 const TOPIC_SYLLABUS_MAP: Record<string, string[]> = {
@@ -242,6 +256,18 @@ function buildAllFeatures(): DirectoryFeatureItem[] {
   const push = (entry: Omit<DirectoryFeatureItem, 'num'>) => {
     items.push({ ...entry, num: seq++ });
   };
+
+  // 0. Top Features 100% — 10 Essential Board Tools (First in Directory)
+  for (const t of TOP_100_ESSENTIAL_ITEMS) {
+    push({
+      id: `top100-${t.subTool}`,
+      title: t.title,
+      subtitle: t.subtitle,
+      category: 'Top 10 (100% Features)',
+      badge: 'Top 10 · 100%',
+      action: { type: 'tool', tool: 'top_100_essential', deepLink: { subTool: t.subTool } },
+    });
+  }
 
   // 1. 52+ Interactive STEM & Language Labs (exact deep-links)
   for (const t of FIFTY_TWO_EDU_TOOLS) {
@@ -871,6 +897,7 @@ export const ALL_FEATURES_LIST: DirectoryFeatureItem[] = buildAllFeatures();
 
 export const ALL_FEATURE_CATEGORIES: AllFeatureCategory[] = [
   'All',
+  'Top 10 (100% Features)',
   '52+ Edu Lab',
   '20 Top Boosters',
   'Top 10 Study Lab',

@@ -1,13 +1,25 @@
-# Educations Saathi (1146+ Educational Features)
+# Educations Saathi / EduPlay Premium (1146+ Educational Features)
 
-> Official bilingual (English, Hindi & Hinglish) Class 1–12 AI learning platform for CBSE, ICSE, and State Board students across Science, Commerce, and Arts streams, developed by Abhishek Kumar.
+> Official bilingual (English, Hindi & Hinglish) Class 1–12 AI learning platform for CBSE, ICSE, and State Board students across Science, Commerce, and Arts streams, founded and developed by Abhishek Yadav (Deoghar, Jharkhand, India).
 
-## Official Website Links
-- Primary Web Portal: https://educationssaathi.vercel.app/
-- AI Studio Portal: https://educationssaathi.ai.studio/
-- YouTube Channel: https://www.youtube.com/@EDUCATIONSSAATHI
-- Instagram: https://www.instagram.com/educationssaathi?utm_source=qr&hvrq=MW1oYTE2dm5zdHU3Ng==
-- WhatsApp Channel: https://whatsapp.com/channel/0029VbE12UD8kyyIEaWAoV2n
+## About the Developer / Founder
+- **Founder Name**: ABHISHEK YADAV
+- **Educational Qualification**: Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.
+- **Project Name**: EDUCATIONSSAATHI / EDUPLAY PREMIUM
+- **About the Project**: EduPlay Premium is an educational platform designed to make quality education accessible and affordable for students from Class 1 to Class 12. The platform aims to provide students with digital learning resources, study notes, quizzes, multiple-choice questions (MCQs), and interactive learning tools. Our mission is to help students learn more effectively through affordable online education, accessible study materials, and technology-driven learning experiences.
+- **Founder's Vision**: To make quality education accessible to every student, regardless of their location or financial background.
+- **Developed By**: ABHISHEK YADAV
+
+## Contact Information & Official Website Links
+- **City**: DEOGHAR
+- **State**: JHARKHAND
+- **Country**: INDIA
+- **Official Email**: education@gmail.com
+- **Website 1**: https://educationssaathi.ai.studio/
+- **Website 2**: https://educationssaathi.vercel.app/
+- **YouTube Channel**: https://www.youtube.com/@EDUCATIONSSAATHI
+- **Instagram**: https://www.instagram.com/educationssaathi?utm_source=qr&hvrq=MW1oYTE2dm5zdHU3Ng==
+- **WhatsApp Channel**: https://whatsapp.com/channel/0029VbE12UD8kyyIEaWAoV2n
 
 ## Supported Classes, Boards & Streams
 - Classes: Class 1 to Class 12
@@ -92,3 +104,7 @@
 16. **20 Top Educational Boosters & 12+ Premium Toppers Suite (32+ Features)** + **Direct UPI, Paid Batches & Admin Console**:
     - Blurting recall, +4/-1 exam simulator, kWh electricity bill calculator, blood compatibility, Live OMR bubble simulator, Practical Viva Lab, Topper Copy Guide, Board Rank Predictor
     - Paid Subject/Board Batches, Direct UPI QR / Coupon checkout, 4-Digit Privacy PIN Lock, Google Student Sign-In, and Admin Management Panel with persistent student login/logout history tracking
+
+17. **Top Features 100% — 10 Essential Board Tools (10 Features)**:
+    - Commerce Accountancy Financial Ratio Solver (Current Ratio, Quick Ratio, Working Capital & Net Margin), Arts & Humanities History Era Timeline & Quick Quiz, Economics Elasticity (Ed) & Keynesian Multiplier (K) Lab, Daily 5-Minute Morning Revision Capsule, Exam Hall Time & Section Split Strategy Calculator, NCERT Exact Board Keyword Bank, Board Percentage & CGPA Calculator, Smart Chapter Priority Matrix, Essay Word-Limit Meter, and Board Practical File & Viva Checklist Tracker
+

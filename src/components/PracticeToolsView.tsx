@@ -37,6 +37,7 @@ import { TopTenEduSuite } from './TopTenEduSuite.tsx';
 import { FiftyPlusEduSuite } from './FiftyPlusEduSuite.tsx';
 import { TopTwentyFeaturesSuite } from './TopTwentyFeaturesSuite.tsx';
 import { PremiumTopTwelveSuite } from './PremiumTopTwelveSuite.tsx';
+import { TopHundredPercentFeaturesSuite } from './TopHundredPercentFeaturesSuite.tsx';
 import type {
   ClassTheme,
   ElementData,
@@ -92,6 +93,7 @@ function getToolAccessMode(tool: PracticeToolId, fc?: FeatureControlConfig): Fea
       return m.examStudio;
     case 'atlas':
     case 'top_edu':
+    case 'top_100_essential':
     case 'edu_30_plus':
     case 'top_20_edu':
     case 'premium_12_suite':
@@ -131,7 +133,12 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
   const activeToolMode = getToolAccessMode(activeTool, featureControls);
   // Mock Test Engine state
   const [quizSubject, setQuizSubject] = useState<string>('All');
-  const filteredMcqs = mcqs.filter((q) => quizSubject === 'All' || q.subject === quizSubject);
+  const [quizDifficulty, setQuizDifficulty] = useState<'All' | 'Easy' | 'Medium' | 'Hard'>('All');
+  const filteredMcqs = mcqs.filter(
+    (q) =>
+      (quizSubject === 'All' || q.subject === quizSubject) &&
+      (quizDifficulty === 'All' || q.difficulty === quizDifficulty)
+  );
   const quizSet = filteredMcqs.length > 0 ? filteredMcqs : mcqs;
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -177,11 +184,13 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
   const [knownCards, setKnownCards] = useState<string[]>([]);
   const activeCard = INITIAL_FLASHCARDS[cardIdx];
 
-  // Formulas Class 6-12 + Chapter-wise filter state
+  // Formulas Class 1-12 + Chapter-wise A-to-Z filter state
   const [formulaQuery, setFormulaQuery] = useState('');
-  const [formulaSubject, setFormulaSubject] = useState<'All' | 'Mathematics' | 'Physics' | 'Chemistry'>('All');
+  const [formulaSubject, setFormulaSubject] = useState<'All' | 'Mathematics' | 'Physics' | 'Chemistry' | 'Science' | 'Commerce'>('All');
   const [formulaClass, setFormulaClass] = useState<number | 'all'>('all');
   const [formulaChapter, setFormulaChapter] = useState<string>('All');
+  const [expandedFormulaId, setExpandedFormulaId] = useState<string | null>(null);
+  const [formulaPracticeRevealed, setFormulaPracticeRevealed] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (deepLink?.formulaSubject) {
@@ -204,7 +213,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
         .map((f) => f.chapter || f.topic)
         .filter(Boolean)
     )
-  );
+  ).sort((a, b) => a.localeCompare(b));
 
   const filteredFormulas = FORMULAS.filter((f) => {
     const subOk = formulaSubject === 'All' || f.subject === formulaSubject;
@@ -340,6 +349,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
       <div className="flex flex-wrap items-center gap-2 p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
         {[
           { id: 'mock', label: 'Mock Test', icon: Clock, activeGrad: 'from-emerald-500 to-teal-600' },
+          { id: 'top_100_essential', label: 'Top 10 (100% Features)', icon: Sparkles, activeGrad: 'from-emerald-600 via-teal-500 to-sky-500' },
           { id: 'top_edu', label: 'Top 10 Edu Lab', icon: Sparkles, activeGrad: 'from-indigo-600 via-cyan-500 to-emerald-500' },
           { id: 'edu_30_plus', label: '52+ Edu Lab', icon: Sparkles, activeGrad: 'from-violet-600 via-fuchsia-500 to-amber-500' },
           { id: 'top_20_edu', label: '20 Top Features', icon: Award, activeGrad: 'from-rose-600 via-orange-500 to-amber-500' },
@@ -353,7 +363,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
           { id: 'calculator', label: 'Sci-Calc & Units', icon: Calculator, activeGrad: 'from-cyan-500 to-sky-600' },
           { id: 'vocab', label: 'Vocab & Tenses', icon: BookA, activeGrad: 'from-violet-500 to-purple-600' },
           { id: 'flashcards', label: 'Flashcards', icon: Layers, activeGrad: 'from-fuchsia-500 to-pink-600' },
-          { id: 'formulas', label: 'Formulas', icon: Sigma, activeGrad: 'from-amber-500 to-orange-600' },
+          { id: 'formulas', label: 'Class 1–12 Formulas', icon: Sigma, activeGrad: 'from-amber-500 to-orange-600' },
           { id: 'periodic', label: 'Periodic Table', icon: Atom, activeGrad: 'from-teal-500 to-cyan-600' },
           { id: 'pomodoro', label: 'Pomodoro', icon: Droplets, activeGrad: 'from-rose-500 to-pink-600' },
           { id: 'rewards', label: 'Ranks & Badges', icon: Trophy, activeGrad: 'from-yellow-500 to-amber-600' },
@@ -605,6 +615,33 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
             </div>
 
             <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                Difficulty Level Selector
+              </label>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(['All', 'Easy', 'Medium', 'Hard'] as const).map((diff) => (
+                  <button
+                    key={diff}
+                    type="button"
+                    onClick={() => {
+                      setQuizDifficulty(diff);
+                      setCurrentIdx(0);
+                      setSubmitted(false);
+                      setAnswers({});
+                    }}
+                    className={`py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${
+                      quizDifficulty === diff
+                        ? `${classTheme.accentBg} text-white border-transparent`
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {diff}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
               <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                 Question Palette
               </p>
@@ -718,7 +755,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
         </div>
       )}
 
-      {/* TOOL 3: FORMULA BOOK (CLASS 6 TO 12 COMPLETE — MATHS, PHYSICS, CHEMISTRY, HINDI & ENGLISH) */}
+      {/* TOOL 3: FORMULA BOOK (CLASS 1 TO 12 COMPLETE A-TO-Z CHAPTER-WISE — HINDI & ENGLISH) */}
       {activeTool === 'formulas' && (
         <div className="space-y-5">
           {/* Header Banner + English/Hindi Toggle */}
@@ -728,14 +765,14 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                 <Sigma className="w-5 h-5" />
                 <span>
                   {isHi
-                    ? 'कक्षा 6 से 12 संपूर्ण सूत्र बैंक (गणित, भौतिकी, रसायन)'
-                    : 'Class 6 to 12 Complete Formula Box (Maths, Physics & Chemistry)'}
+                    ? 'कक्षा 1 से 12 संपूर्ण A-to-Z अध्याय-वार सूत्र बैंक'
+                    : 'Class 1 to 12 Complete A–Z Chapter-Wise Formula Box'}
                 </span>
               </h2>
               <p className="text-xs text-amber-50 mt-1">
                 {isHi
-                  ? 'कक्षा-वार एवं अध्याय-वार सभी महत्वपूर्ण सूत्र — हिन्दी एवं अंग्रेज़ी माध्यम में'
-                  : 'Browse every formula Class-wise (6–12) & Chapter-wise in Hindi and English'}
+                  ? 'कक्षा 1 से 12 तक हर अध्याय का A-to-Z सूत्र, अर्थ, मात्रक, उदाहरण और सामान्य गलतियाँ'
+                  : 'All Classes (1–12) A–Z Chapter Formulas with Meaning, Units, Derivations, Examples & Mistakes'}
               </p>
             </div>
             <div className="flex items-center gap-1 p-1 rounded-xl bg-black/20">
@@ -754,15 +791,17 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
             </div>
           </div>
 
-          {/* Subject Pills + Class 6-12 Pills + Chapter Select + Search */}
+          {/* Subject Pills + Class 1-12 Pills + Chapter Select + Search */}
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
                 {([
                   { id: 'All', labelEn: 'All Subjects', labelHi: 'सभी विषय' },
-                  { id: 'Chemistry', labelEn: 'Chemistry Formula', labelHi: 'रसायन (Chemistry)' },
-                  { id: 'Physics', labelEn: 'Physics Formula', labelHi: 'भौतिकी (Physics)' },
                   { id: 'Mathematics', labelEn: 'Maths Formula', labelHi: 'गणित (Maths)' },
+                  { id: 'Physics', labelEn: 'Physics Formula', labelHi: 'भौतिकी (Physics)' },
+                  { id: 'Chemistry', labelEn: 'Chemistry Formula', labelHi: 'रसायन (Chemistry)' },
+                  { id: 'Science', labelEn: 'EVS / Science (1–5)', labelHi: 'विज्ञान (कक्षा 1–5)' },
+                  { id: 'Commerce', labelEn: 'Commerce / Eco', labelHi: 'वाणिज्य / अर्थशास्त्र' },
                 ] as const).map((sub) => (
                   <button
                     key={sub.id}
@@ -800,9 +839,9 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {isHi ? 'सभी कक्षा (6–12)' : 'All Classes (6–12)'}
+                {isHi ? 'सभी कक्षा (1–12)' : 'All Classes (1–12)'}
               </button>
-              {[6, 7, 8, 9, 10, 11, 12].map((cls) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((cls) => (
                 <button
                   key={cls}
                   type="button"
@@ -810,7 +849,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                     setFormulaClass(cls);
                     setFormulaChapter('All');
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
                     formulaClass === cls
                       ? 'bg-amber-600 text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -827,7 +866,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                 onChange={(e) => setFormulaChapter(e.target.value)}
                 className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-100"
               >
-                <option value="All">{isHi ? 'सभी अध्याय (All Chapters)' : 'All Chapters'}</option>
+                <option value="All">{isHi ? 'सभी अध्याय A–Z (All Chapters)' : 'All Chapters A–Z'}</option>
                 {availableFormulaChapters.map((ch) => (
                   <option key={ch} value={ch}>
                     {ch}
@@ -843,8 +882,8 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                   onChange={(e) => setFormulaQuery(e.target.value)}
                   placeholder={
                     isHi
-                      ? 'अध्याय, सूत्र या विषय खोजें (जैसे: ओम, मोल, द्विघात)...'
-                      : 'Search formula by name, chapter, class, or expression...'
+                      ? 'अध्याय, सूत्र या विषय खोजें (जैसे: जोड़, क्षेत्रफल, ओम, मोल)...'
+                      : 'Search formula by name, chapter A–Z, class, or expression...'
                   }
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
                 />
@@ -853,36 +892,91 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredFormulas.map((f) => (
-              <div
-                key={f.id}
-                className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
-                    {f.subject} {f.classNum ? `· ${isHi ? `कक्षा ${f.classNum}` : `Class ${f.classNum}`}` : ''}
-                  </span>
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
-                    {isHi ? f.chapterHi || f.topicHi || f.topic : f.chapter || f.topic}
-                  </span>
+            {filteredFormulas.map((f) => {
+              const isExpanded = expandedFormulaId === f.id;
+              return (
+                <div
+                  key={f.id}
+                  className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 flex flex-col justify-between"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
+                        {f.subject} {f.classNum ? `· ${isHi ? `कक्षा ${f.classNum}` : `Class ${f.classNum}`}` : ''}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+                        {isHi ? f.chapterHi || f.topicHi || f.topic : f.chapter || f.topic}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                      {isHi && f.nameHi ? f.nameHi : f.name}
+                    </h3>
+                    <div className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 font-mono text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">
+                      {f.expression}
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {isHi && f.variablesHi ? f.variablesHi : f.variables}
+                    </p>
+
+                    {isExpanded && (
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
+                        {f.meaning && (
+                          <p className="text-slate-700 dark:text-slate-300">
+                            <strong>{isHi ? 'अर्थ:' : 'Meaning:'}</strong> {isHi && f.meaningHi ? f.meaningHi : f.meaning}
+                          </p>
+                        )}
+                        {f.units && (
+                          <p className="text-slate-700 dark:text-slate-300">
+                            <strong>{isHi ? 'मात्रक:' : 'Units:'}</strong> {f.units}
+                          </p>
+                        )}
+                        {f.derivation && (
+                          <p className="text-slate-700 dark:text-slate-300">
+                            <strong>{isHi ? 'व्युत्पत्ति:' : 'Derivation:'}</strong> {isHi && f.derivationHi ? f.derivationHi : f.derivation}
+                          </p>
+                        )}
+                        {f.solvedExample && (
+                          <p className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200">
+                            <strong>{isHi ? 'उदाहरण:' : 'Solved Example:'}</strong> {isHi && f.solvedExampleHi ? f.solvedExampleHi : f.solvedExample}
+                          </p>
+                        )}
+                        {f.commonMistake && (
+                          <p className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200">
+                            <strong>{isHi ? 'सामान्य गलती:' : 'Common Mistake:'}</strong> {isHi && f.commonMistakeHi ? f.commonMistakeHi : f.commonMistake}
+                          </p>
+                        )}
+                        {f.practiceQuestion && (
+                          <div className="p-2 rounded-lg bg-sky-50 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200 space-y-1">
+                            <p><strong>Practice:</strong> {f.practiceQuestion}</p>
+                            {formulaPracticeRevealed[f.id] ? (
+                              <p className="font-bold text-emerald-700 dark:text-emerald-300">Answer: {f.practiceAnswer}</p>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setFormulaPracticeRevealed((p) => ({ ...p, [f.id]: true }))}
+                                className="text-[11px] font-bold underline cursor-pointer"
+                              >
+                                Show Answer
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setExpandedFormulaId(isExpanded ? null : f.id)}
+                    className="mt-2 w-full py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {isExpanded
+                      ? isHi ? 'विवरण छुपाएँ' : 'Hide Breakdown'
+                      : isHi ? 'अर्थ, उदाहरण व प्रैक्टिस देखें' : 'Meaning, Example & Practice'}
+                  </button>
                 </div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  {isHi && f.nameHi ? f.nameHi : f.name}
-                </h3>
-                {!isHi && f.nameHi && (
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{f.nameHi}</p>
-                )}
-                {isHi && (
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{f.name}</p>
-                )}
-                <div className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 font-mono text-sm font-semibold text-slate-900 dark:text-slate-100 break-words">
-                  {f.expression}
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  {isHi && f.variablesHi ? f.variablesHi : f.variables}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1280,6 +1374,17 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
           student={student}
           language={language}
           onChangeLanguage={onChangeLanguage}
+          onEarnCoins={onEarnCoins}
+          deepLink={deepLink}
+        />
+      )}
+
+      {/* TOP FEATURES 100% — 10 ESSENTIAL BOARD TOOLS */}
+      {activeTool === 'top_100_essential' && (
+        <TopHundredPercentFeaturesSuite
+          classTheme={classTheme}
+          student={student}
+          language={language}
           onEarnCoins={onEarnCoins}
           deepLink={deepLink}
         />

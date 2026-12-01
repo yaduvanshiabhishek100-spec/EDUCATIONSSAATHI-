@@ -404,3 +404,72 @@ export async function fetchAdminCloudHistory(): Promise<{
     handleFirestoreError(error, OperationType.LIST, 'login_history');
   }
 }
+
+export async function syncStudentProgressToFirestore(params: {
+  studentId: string;
+  completedChapters: string[];
+  weakTopics: string[];
+  badges: string[];
+  readinessScore: number;
+}): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== params.studentId) return;
+  const path = `student_progress/${params.studentId}`;
+  const ref = doc(db, 'student_progress', params.studentId);
+  try {
+    const existing = await getDoc(ref);
+    const basePayload = {
+      studentId: params.studentId,
+      completedChapters: params.completedChapters.slice(0, 300),
+      weakTopics: params.weakTopics.slice(0, 100),
+      badges: params.badges.slice(0, 50),
+      readinessScore: Math.min(100, Math.max(0, Math.round(params.readinessScore || 0))),
+      updatedAt: serverTimestamp(),
+    };
+    if (existing.exists()) {
+      await updateDoc(ref, basePayload);
+    } else {
+      await setDoc(ref, {
+        ...basePayload,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function saveCertificateToFirestore(params: {
+  certificateId: string;
+  studentId: string;
+  studentName: string;
+  classNum: number;
+  board: string;
+  subject: string;
+  chapterOrCourse: string;
+  accuracyPercent: number;
+  issuedAt: string;
+}): Promise<void> {
+  if (!auth.currentUser || auth.currentUser.uid !== params.studentId) return;
+  const path = `certificates/${params.certificateId}`;
+  const ref = doc(db, 'certificates', params.certificateId);
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) return;
+    await setDoc(ref, {
+      certificateId: params.certificateId,
+      studentId: params.studentId,
+      studentName: params.studentName.slice(0, 80),
+      classNum: Math.min(12, Math.max(1, Math.round(params.classNum))),
+      board: params.board.slice(0, 32),
+      subject: params.subject.slice(0, 48),
+      chapterOrCourse: params.chapterOrCourse.slice(0, 120),
+      accuracyPercent: Math.min(100, Math.max(0, Math.round(params.accuracyPercent))),
+      status: 'valid',
+      issuedAt: params.issuedAt.slice(0, 64),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}

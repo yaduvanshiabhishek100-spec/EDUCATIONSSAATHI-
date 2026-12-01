@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   ArrowLeft,
@@ -72,6 +72,23 @@ import type {
   UpiConfig,
 } from './types.ts';
 
+const AdvancedLearningHub = React.lazy(() =>
+  import('./components/AdvancedLearningHub.tsx').then((m) => ({ default: m.AdvancedLearningHub }))
+);
+
+interface OfflineQuizQueueItem {
+  studentId: string;
+  subject: string;
+  chapter: string;
+  topic: string;
+  difficulty: 'Easy' | 'Medium' | 'Hard';
+  correct: boolean;
+  timeSpentSec: number;
+  createdAt: string;
+}
+
+const OFFLINE_QUIZ_QUEUE_KEY = 'saathi_offline_quiz_queue';
+
 const DEFAULT_FEATURE_CONTROLS: FeatureControlConfig = {
   modules: {
     doubtAi: 'enabled',
@@ -89,6 +106,10 @@ const DEFAULT_FEATURE_CONTROLS: FeatureControlConfig = {
     paidBatches: 'enabled',
     directUpiPremium: 'enabled',
     whatsappSupport: 'enabled',
+    advancedAiSuite: 'enabled',
+    forumAndGroups: 'enabled',
+    offlineDownloads: 'enabled',
+    certificates: 'enabled',
   },
   aiControls: {
     allowImageUpload: true,
@@ -103,6 +124,9 @@ const DEFAULT_FEATURE_CONTROLS: FeatureControlConfig = {
     allowedBoards: [...BOARDS],
     minClass: 1,
     maxClass: 12,
+    certificateMinAccuracy: 60,
+    requireChapterCompleteForCert: true,
+    offlinePackLimit: 25,
   },
 };
 
@@ -230,6 +254,14 @@ export default function App() {
       return [];
     }
   });
+  const [offlineQuizQueue, setOfflineQuizQueue] = useState<OfflineQuizQueueItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(OFFLINE_QUIZ_QUEUE_KEY);
+      return saved ? (JSON.parse(saved) as OfflineQuizQueueItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Modals / Drawers
   const [showNotifPanel, setShowNotifPanel] = useState(false);
@@ -302,6 +334,86 @@ export default function App() {
       // Ignore storage quota restrictions
     }
   }, [bookmarks]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(OFFLINE_QUIZ_QUEUE_KEY, JSON.stringify(offlineQuizQueue));
+    } catch {
+      // Ignore storage quota restrictions
+    }
+  }, [offlineQuizQueue]);
+
+  const handleFlushOfflineSync = useCallback(async () => {
+    let queue: OfflineQuizQueueItem[] = [];
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUIZ_QUEUE_KEY);
+      queue = raw ? (JSON.parse(raw) as OfflineQuizQueueItem[]) : [];
+    } catch {
+      queue = [];
+    }
+    if (queue.length === 0) return;
+    const remaining: OfflineQuizQueueItem[] = [];
+    for (const item of queue) {
+      try {
+        const resp = await fetch(apiUrl(`/api/student/${encodeURIComponent(item.studentId)}/quiz-attempt`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(item),
+        });
+        if (!resp.ok) {
+          remaining.push(item);
+        }
+      } catch {
+        remaining.push(item);
+      }
+    }
+    setOfflineQuizQueue(remaining);
+  }, []);
+
+  useEffect(() => {
+    const onOnline = () => {
+      void handleFlushOfflineSync();
+    };
+    window.addEventListener('online', onOnline);
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      void handleFlushOfflineSync();
+    }
+    return () => window.removeEventListener('online', onOnline);
+  }, [handleFlushOfflineSync]);
+
+  const handleQueueOrSyncQuizAttempt = useCallback(
+    async (item: {
+      subject: string;
+      chapter: string;
+      topic: string;
+      difficulty: 'Easy' | 'Medium' | 'Hard';
+      correct: boolean;
+      timeSpentSec: number;
+    }) => {
+      const payload: OfflineQuizQueueItem = {
+        studentId: currentStudent.id,
+        ...item,
+        createdAt: new Date().toISOString(),
+      };
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setOfflineQuizQueue((prev) => [...prev.slice(-99), payload]);
+        return;
+      }
+      try {
+        const resp = await fetch(apiUrl(`/api/student/${encodeURIComponent(currentStudent.id)}/quiz-attempt`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(item),
+        });
+        if (!resp.ok) {
+          setOfflineQuizQueue((prev) => [...prev.slice(-99), payload]);
+        }
+      } catch {
+        setOfflineQuizQueue((prev) => [...prev.slice(-99), payload]);
+      }
+    },
+    [currentStudent.id]
+  );
 
   const fetchBootstrapAndStudent = useCallback(async () => {
     try {
@@ -1049,6 +1161,11 @@ export default function App() {
                   featureControls.modules.qaBank === 'disabled',
               },
               { id: 'practice', label: copy.navPractice, hidden: false },
+              {
+                id: 'advanced',
+                label: '30 AI Lab',
+                hidden: featureControls.modules.advancedAiSuite === 'disabled',
+              },
               { id: 'features', label: copy.navFeatures, hidden: false },
               { id: 'admin', label: copy.navAdmin, hidden: false },
             ]
@@ -1420,6 +1537,39 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'advanced' && (
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
+                Loading 30 Advanced AI & Exam Suite...
+              </div>
+            }
+          >
+            <AdvancedLearningHub
+              language={language}
+              onChangeLanguage={setLanguage}
+              classTheme={classTheme}
+              student={currentStudent}
+              notes={allNotes}
+              mcqs={allMcqs}
+              completedChapterIds={completedChapterIds}
+              offlineNoteIds={offlineNoteIds}
+              onToggleOfflineNote={handleToggleOfflineNote}
+              featureControls={featureControls}
+              onEarnCoins={handleEarnCoins}
+              onOpenFormulaBox={() => {
+                setPracticeTool('formulas');
+                navigateToTab('practice');
+              }}
+              onBack={handleGoBack}
+              deepLink={featureDeepLink}
+              pendingOfflineSyncCount={offlineQuizQueue.length}
+              onFlushOfflineSync={handleFlushOfflineSync}
+              onQueueOrSyncQuizAttempt={handleQueueOrSyncQuizAttempt}
+            />
+          </Suspense>
+        )}
+
         {activeTab === 'features' && (
           <AllFeaturesDirectoryView
             language={language}
@@ -1546,6 +1696,17 @@ export default function App() {
           <span className="font-semibold text-slate-600 dark:text-slate-300">Official Channels:</span>
           <SocialLinksBar variant="compact" />
         </div>
+        <details className="pt-2 border-t border-slate-100 dark:border-slate-800/70">
+          <summary className="cursor-pointer font-semibold text-slate-600 dark:text-slate-300 hover:underline">
+            Founder / Developer Profile & Official Contact (Abhishek Yadav)
+          </summary>
+          <div className="mt-2 space-y-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+            <p><strong>Founder Name:</strong> ABHISHEK YADAV · <strong>Project:</strong> EDUCATIONSSAATHI / EDUPLAY PREMIUM</p>
+            <p><strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.</p>
+            <p><strong>Founder's Vision:</strong> To make quality education accessible to every student, regardless of their location or financial background.</p>
+            <p><strong>Contact Information:</strong> Deoghar, Jharkhand, India · Official Email: education@gmail.com · Websites: https://educationssaathi.ai.studio/ &amp; https://educationssaathi.vercel.app/</p>
+          </div>
+        </details>
       </footer>
 
       <SupportModal
@@ -1562,7 +1723,7 @@ export default function App() {
           <div className="w-full max-w-md p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                {infoModal === 'about' && 'About Educations Saathi'}
+                {infoModal === 'about' && 'About Educations Saathi / EduPlay Premium'}
                 {infoModal === 'privacy' && 'Privacy Policy & Terms'}
                 {infoModal === 'feedback' && '24/7 Student Help & Feedback'}
               </h3>
@@ -1581,9 +1742,16 @@ export default function App() {
               </div>
             </div>
             {infoModal === 'about' && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Educations Saathi empowers students across Class 1 to 12 in English, Hindi, and Hinglish across CBSE, ICSE, and all Indian State Boards with Doubt Saathi AI, chapter notes, 10-year PYQs, and direct zero-fee UPI access.
-              </p>
+              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p>
+                  <strong>EduPlay Premium / Educations Saathi</strong> empowers students across Class 1 to 12 in English, Hindi, and Hinglish across CBSE, Bihar Board, Jharkhand Board (JAC), ICSE, UP, MP, Rajasthan & Maharashtra Boards with Doubt Saathi AI, 30 Advanced Learning Features, Class 1–12 A–Z Formula Vault, Notes, 10-Year PYQs & direct UPI access.
+                </p>
+                <p><strong>Founder / Developer:</strong> ABHISHEK YADAV</p>
+                <p><strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.</p>
+                <p><strong>Vision:</strong> To make quality education accessible to every student, regardless of their location or financial background.</p>
+                <p><strong>Contact:</strong> Deoghar, Jharkhand, India · Official Email: education@gmail.com</p>
+                <p><strong>Websites:</strong> https://educationssaathi.ai.studio/ &amp; https://educationssaathi.vercel.app/</p>
+              </div>
             )}
             {infoModal === 'privacy' && (
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -1641,6 +1809,12 @@ export default function App() {
               featureControls.modules.qaBank === 'disabled',
           },
           { id: 'practice', label: 'Quiz', icon: ClipboardCheck, hidden: false },
+          {
+            id: 'advanced',
+            label: '30 AI',
+            icon: GraduationCap,
+            hidden: featureControls.modules.advancedAiSuite === 'disabled',
+          },
           { id: 'features', label: 'Features', icon: Layers, hidden: false },
           { id: 'premium', label: 'UPI Pro', icon: Crown, hidden: featureControls.modules.directUpiPremium === 'disabled' },
         ]

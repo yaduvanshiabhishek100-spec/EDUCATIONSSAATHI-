@@ -73,6 +73,68 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidStudentProgress(data, studentId) {
+      return data.keys().hasAll(['studentId', 'completedChapters', 'weakTopics', 'badges', 'readinessScore', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['studentId', 'completedChapters', 'weakTopics', 'badges', 'readinessScore', 'createdAt', 'updatedAt'])
+        && data.studentId is string && data.studentId == studentId && isValidId(data.studentId)
+        && data.completedChapters is list && data.completedChapters.size() <= 300
+        && data.weakTopics is list && data.weakTopics.size() <= 100
+        && data.badges is list && data.badges.size() <= 50
+        && data.readinessScore is int && data.readinessScore >= 0 && data.readinessScore <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCertificate(data, certId) {
+      return data.keys().hasAll(['certificateId', 'studentId', 'studentName', 'classNum', 'board', 'subject', 'chapterOrCourse', 'accuracyPercent', 'status', 'issuedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['certificateId', 'studentId', 'studentName', 'classNum', 'board', 'subject', 'chapterOrCourse', 'accuracyPercent', 'status', 'issuedAt', 'createdAt', 'updatedAt'])
+        && data.certificateId is string && data.certificateId == certId && isValidId(data.certificateId)
+        && data.studentId is string && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+        && data.classNum is int && data.classNum >= 1 && data.classNum <= 12
+        && data.board is string && data.board.size() >= 2 && data.board.size() <= 32
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapterOrCourse is string && data.chapterOrCourse.size() >= 2 && data.chapterOrCourse.size() <= 120
+        && data.accuracyPercent is int && data.accuracyPercent >= 0 && data.accuracyPercent <= 100
+        && data.status is string && data.status in ['valid', 'revoked']
+        && data.issuedAt is string && data.issuedAt.size() >= 10 && data.issuedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidForumPost(data, postId) {
+      return data.keys().hasAll(['id', 'authorId', 'authorName', 'classNum', 'board', 'subject', 'chapter', 'question', 'helpfulVotes', 'reportedCount', 'hiddenByAdmin', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'authorId', 'authorName', 'classNum', 'board', 'subject', 'chapter', 'question', 'helpfulVotes', 'reportedCount', 'hiddenByAdmin', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == postId && isValidId(data.id)
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.classNum is int && data.classNum >= 1 && data.classNum <= 12
+        && data.board is string && data.board.size() >= 2 && data.board.size() <= 32
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 80
+        && data.question is string && data.question.size() >= 6 && data.question.size() <= 1200
+        && data.helpfulVotes is int && data.helpfulVotes >= 0 && data.helpfulVotes <= 100000
+        && data.reportedCount is int && data.reportedCount >= 0 && data.reportedCount <= 10000
+        && data.hiddenByAdmin is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyGroup(data, groupId) {
+      return data.keys().hasAll(['id', 'name', 'subject', 'chapter', 'classNum', 'board', 'goal', 'hiddenByAdmin', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'subject', 'chapter', 'classNum', 'board', 'goal', 'hiddenByAdmin', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == groupId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 80
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 80
+        && data.classNum is int && data.classNum >= 1 && data.classNum <= 12
+        && data.board is string && data.board.size() >= 2 && data.board.size() <= 32
+        && data.goal is string && data.goal.size() >= 2 && data.goal.size() <= 160
+        && data.hiddenByAdmin is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /admins/{adminId} {
       allow read, write: if false;
     }
@@ -122,6 +184,87 @@ service cloud.firestore {
           (existing().studentId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'classNum', 'board', 'stream', 'status', 'logoutAt', 'updatedAt']))
         );
       allow delete: if isAdmin() && isValidId(sessionId);
+    }
+
+    match /student_progress/{studentId} {
+      allow get: if isValidId(studentId) && (isOwner(studentId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(studentId)
+        && isOwner(studentId)
+        && isValidStudentProgress(incoming(), studentId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(studentId)
+        && isValidStudentProgress(incoming(), studentId)
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(studentId) || isAdmin());
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    match /certificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(certId)
+        && incoming().studentId == request.auth.uid
+        && incoming().status == 'valid'
+        && isValidCertificate(incoming(), certId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(certId)
+        && isValidCertificate(incoming(), certId)
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(certId);
+    }
+
+    match /forum_posts/{postId} {
+      allow get: if isValidId(postId) && isSignedIn() && (!existing().hiddenByAdmin || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.hiddenByAdmin == false);
+      allow create: if isVerified()
+        && isValidId(postId)
+        && incoming().authorId == request.auth.uid
+        && incoming().hiddenByAdmin == false
+        && incoming().helpfulVotes == 0
+        && incoming().reportedCount == 0
+        && isValidForumPost(incoming(), postId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(postId)
+        && isValidForumPost(incoming(), postId)
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['question', 'chapter', 'updatedAt'])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['helpfulVotes', 'reportedCount', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+
+    match /study_groups/{groupId} {
+      allow get: if isValidId(groupId) && isSignedIn() && (!existing().hiddenByAdmin || isAdmin());
+      allow list: if isSignedIn() && (isAdmin() || resource.data.hiddenByAdmin == false);
+      allow create: if isVerified()
+        && isValidId(groupId)
+        && incoming().hiddenByAdmin == false
+        && isValidStudyGroup(incoming(), groupId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(groupId)
+        && isValidStudyGroup(incoming(), groupId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(groupId);
     }
   }
 }

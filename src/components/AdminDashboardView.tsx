@@ -35,6 +35,7 @@ import { fetchAdminCloudHistory } from '../firebase.ts';
 import { apiUrl, safeJsonResponse } from '../lib/api.ts';
 import { AdminPaidBatchesPanel } from './AdminPaidBatchesPanel.tsx';
 import type {
+  AiContentReviewRecord,
   AuditLogEntry,
   BannerItem,
   BoardName,
@@ -43,6 +44,8 @@ import type {
   CouponCode,
   FeatureControlConfig,
   FeatureControlMode,
+  ForumPostRecord,
+  IssuedCertificateRecord,
   McqQuestion,
   NotificationItem,
   PaidBatch,
@@ -51,6 +54,7 @@ import type {
   QaItem,
   StudentAccount,
   StudentLoginHistoryEntry,
+  StudyGroupRecord,
   SubscriptionPlan,
   SupportTicket,
   UpiConfig,
@@ -88,6 +92,11 @@ interface AdminDashboardSnapshot {
   customPyqs: PyqPaper[];
   customMcqs: McqQuestion[];
   customQas: QaItem[];
+  forumPosts?: ForumPostRecord[];
+  studyGroups?: StudyGroupRecord[];
+  issuedCertificates?: IssuedCertificateRecord[];
+  aiContentReviews?: AiContentReviewRecord[];
+  quizAttemptsCount?: number;
   featureControls: FeatureControlConfig;
   auditLogs: AuditLogEntry[];
 }
@@ -109,6 +118,10 @@ const DEFAULT_ADMIN_FEATURE_CONTROLS: FeatureControlConfig = {
     directUpiPremium: 'enabled',
     whatsappSupport: 'enabled',
     paidBatches: 'enabled',
+    advancedAiSuite: 'enabled',
+    forumAndGroups: 'enabled',
+    offlineDownloads: 'enabled',
+    certificates: 'enabled',
   },
   aiControls: {
     allowImageUpload: true,
@@ -123,6 +136,9 @@ const DEFAULT_ADMIN_FEATURE_CONTROLS: FeatureControlConfig = {
     allowedBoards: [...BOARDS],
     minClass: 1,
     maxClass: 12,
+    certificateMinAccuracy: 60,
+    requireChapterCompleteForCert: true,
+    offlinePackLimit: 25,
   },
 };
 
@@ -132,16 +148,20 @@ const MODULE_META: Array<{
   desc: string;
 }> = [
   { key: 'doubtAi', label: 'Doubt Saathi AI Tutor', desc: 'Step-by-step solver, AI notes & AI MCQ generator' },
+  { key: 'advancedAiSuite', label: '30 Advanced AI & Exam Suite', desc: 'Weakness Detector, Adaptive Quiz, Question Paper Maker, Voice Tutor & Labs' },
   { key: 'notesLibrary', label: 'Chapter Notes Library', desc: 'Curriculum notes & 50+ page uploaded chapters' },
   { key: 'pyqPapers', label: '10-Year PYQ Vault', desc: 'Previous year question papers & marking schemes' },
   { key: 'qaBank', label: 'Question & Answer Bank', desc: 'Important Q&A sets & long-answer solutions' },
   { key: 'mcqQuiz', label: 'Timed MCQ Mock Tests', desc: 'Board exam quiz simulator & pasted 40+ MCQ sets' },
   { key: 'scienceLabs', label: 'Interactive Science Labs', desc: 'Ohm’s Law, Optics Bench, pH Lab & Periodic Table' },
-  { key: 'mathsTools', label: 'Maths & Geometry Suite', desc: 'Formula book, Tables, Sci-Calc & 3D Geometry Lab' },
+  { key: 'mathsTools', label: 'Maths & Geometry Suite', desc: 'Class 1–12 A–Z Formula Vault, Tables, Sci-Calc & 3D Geometry Lab' },
   { key: 'vocabAndLanguages', label: 'Vocab, Grammar & Flashcards', desc: 'Hindi Vyakaran, Idioms, Tenses & Revision Cards' },
   { key: 'studyPlanner', label: 'Pomodoro & Study Planner', desc: 'Focus timer, daily timetable & hydration tracker' },
   { key: 'codingAndGk', label: 'Coding, Logic & India GK', desc: 'Binary/Logic gates, Python practicals & India Atlas' },
   { key: 'examStudio', label: 'Board Marks & Writing Studio', desc: 'CGPA predictor, 95% tracker & letter/notice formats' },
+  { key: 'forumAndGroups', label: 'Doubt Forum & Study Groups', desc: 'Moderated peer discussions, PII shield & study circles' },
+  { key: 'certificates', label: 'Verified Merit Certificates', desc: 'Strict eligibility-gated chapter & course certificates' },
+  { key: 'offlineDownloads', label: 'Offline Packs & Sync', desc: 'Save notes offline & auto-sync quiz attempts online' },
   { key: 'featureAtlas', label: '1,116+ Feature Atlas & Edu Labs', desc: 'Master feature directory, Top 10 & 52+ Interactive Edu Tools' },
   { key: 'directUpiPremium', label: 'Direct UPI Pro Checkout', desc: 'QR/GPay/PhonePe upgrade plans & UTR submission' },
   { key: 'paidBatches', label: 'All-Class Paid Batches', desc: 'Class 1–12 Paid Batches, Demo Previews & Batch Classroom' },
@@ -163,7 +183,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [passcodeInput, setPasscodeInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [section, setSection] = useState<'overview' | 'batches' | 'controls' | 'payments' | 'cms' | 'marketing' | 'users' | 'blueprint'>('overview');
+  const [section, setSection] = useState<'overview' | 'batches' | 'controls' | 'payments' | 'cms' | 'moderation' | 'marketing' | 'users' | 'blueprint'>('overview');
   const [dashboard, setDashboard] = useState<AdminDashboardSnapshot | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
@@ -849,6 +869,66 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   };
 
+  const handleModerateForum = async (id: string, action: 'hide' | 'unhide' | 'delete') => {
+    if (!token) return;
+    const resp = await fetch(apiUrl(`/api/admin/forum/${encodeURIComponent(id)}/moderate`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action }),
+    });
+    if (resp.ok) {
+      notify(`Forum post ${action}d.`);
+      await loadDashboard(token);
+    } else {
+      notify('Failed to moderate forum post.');
+    }
+  };
+
+  const handleModerateGroup = async (id: string, action: 'hide' | 'unhide' | 'delete') => {
+    if (!token) return;
+    const resp = await fetch(apiUrl(`/api/admin/study-groups/${encodeURIComponent(id)}/moderate`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action }),
+    });
+    if (resp.ok) {
+      notify(`Study group ${action}d.`);
+      await loadDashboard(token);
+    } else {
+      notify('Failed to moderate study group.');
+    }
+  };
+
+  const handleUpdateCertStatus = async (certId: string, status: 'valid' | 'revoked') => {
+    if (!token) return;
+    const resp = await fetch(apiUrl(`/api/admin/certificates/${encodeURIComponent(certId)}/status`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ status }),
+    });
+    if (resp.ok) {
+      notify(`Certificate ${certId} marked ${status}.`);
+      await loadDashboard(token);
+    } else {
+      notify('Failed to update certificate status.');
+    }
+  };
+
+  const handleReviewAiItem = async (id: string, status: 'approved' | 'flagged') => {
+    if (!token) return;
+    const resp = await fetch(apiUrl(`/api/admin/ai-reviews/${encodeURIComponent(id)}/status`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ status }),
+    });
+    if (resp.ok) {
+      notify(`AI output marked ${status}.`);
+      await loadDashboard(token);
+    } else {
+      notify('Failed to update AI review item.');
+    }
+  };
+
   const downloadLoginHistoryCsv = (rows: StudentLoginHistoryEntry[]) => {
     const header = ['Name', 'Gmail', 'Class', 'Board', 'Stream', 'Status', 'Login Date & Time', 'Logout Date & Time', 'Device'];
     const escapeCsv = (val: string) => `"${val.replace(/"/g, '""')}"`;
@@ -1034,6 +1114,7 @@ Future<void> launchPrivateWhatsappSupport(String baseUrl, String ticketId) async
             { id: 'batches', label: 'Paid Batches (All Classes)', icon: GraduationCap },
             { id: 'controls', label: 'All Feature Controls', icon: Sliders },
             { id: 'cms', label: 'Copy-Paste Notes, MCQ & PYQ', icon: FilePlus2 },
+            { id: 'moderation', label: 'Moderation, Certs & AI', icon: Shield },
             { id: 'payments', label: 'UPI QR & Payments', icon: QrCode },
             { id: 'marketing', label: 'Plans, Coupons & Alerts', icon: Tag },
             { id: 'users', label: 'Users & Audit Log', icon: Users },
@@ -1690,6 +1771,61 @@ Future<void> launchPrivateWhatsappSupport(String baseUrl, String ticketId) async
                       })}
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="space-y-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300">Cert Min Accuracy %</label>
+                      <input
+                        type="number"
+                        min={40}
+                        max={100}
+                        value={featureControls.platformControls.certificateMinAccuracy ?? 60}
+                        onChange={(e) =>
+                          setFeatureControls((prev) => ({
+                            ...prev,
+                            platformControls: {
+                              ...prev.platformControls,
+                              certificateMinAccuracy: Math.min(100, Math.max(40, Number(e.target.value) || 60)),
+                            },
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
+                      />
+                    </div>
+                    <label className="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">Require Chapter Done</span>
+                      <input
+                        type="checkbox"
+                        checked={featureControls.platformControls.requireChapterCompleteForCert ?? true}
+                        onChange={(e) =>
+                          setFeatureControls((prev) => ({
+                            ...prev,
+                            platformControls: { ...prev.platformControls, requireChapterCompleteForCert: e.target.checked },
+                          }))
+                        }
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                    </label>
+                    <div className="space-y-1">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300">Offline Pack Limit</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={200}
+                        value={featureControls.platformControls.offlinePackLimit ?? 25}
+                        onChange={(e) =>
+                          setFeatureControls((prev) => ({
+                            ...prev,
+                            platformControls: {
+                              ...prev.platformControls,
+                              offlinePackLimit: Math.min(200, Math.max(1, Number(e.target.value) || 25)),
+                            },
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1703,6 +1839,211 @@ Future<void> launchPrivateWhatsappSupport(String baseUrl, String ticketId) async
               >
                 {savingControls ? 'Saving Feature Controls...' : 'Save & Apply All Controls to App'}
               </button>
+            </div>
+          </div>
+        )}
+
+        {dashboard && section === 'moderation' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <p className="text-slate-500">Quiz Attempts Logged</p>
+                <p className="text-xl font-extrabold tabular-nums mt-1">{dashboard.quizAttemptsCount ?? 0}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <p className="text-slate-500">Forum Discussions</p>
+                <p className="text-xl font-extrabold tabular-nums mt-1">{(dashboard.forumPosts || []).length}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <p className="text-slate-500">Study Groups</p>
+                <p className="text-xl font-extrabold tabular-nums mt-1">{(dashboard.studyGroups || []).length}</p>
+              </div>
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <p className="text-slate-500">Issued Certificates</p>
+                <p className="text-xl font-extrabold tabular-nums mt-1">{(dashboard.issuedCertificates || []).length}</p>
+              </div>
+            </div>
+
+            {/* Forum Moderation */}
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Doubt Forum Moderation Queue
+              </h3>
+              {(dashboard.forumPosts || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No forum posts yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  {(dashboard.forumPosts || []).map((post) => (
+                    <div key={post.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1 max-w-2xl">
+                        <p className="font-bold text-slate-900 dark:text-slate-100">
+                          {post.authorName} · Class {post.classNum} · {post.board} · {post.subject}
+                          {post.reportedCount > 0 && (
+                            <span className="ml-2 px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">
+                              Reports: {post.reportedCount}
+                            </span>
+                          )}
+                          {post.hiddenByAdmin && (
+                            <span className="ml-2 px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">
+                              Hidden
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300">{post.question}</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleModerateForum(post.id, post.hiddenByAdmin ? 'unhide' : 'hide')}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                        >
+                          {post.hiddenByAdmin ? 'Unhide' : 'Hide'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleModerateForum(post.id, 'delete')}
+                          className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 font-semibold cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Study Groups Moderation */}
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Peer Study Groups Control
+              </h3>
+              {(dashboard.studyGroups || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No study groups active.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  {(dashboard.studyGroups || []).map((grp) => (
+                    <div key={grp.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-slate-900 dark:text-slate-100">
+                          {grp.name} · Class {grp.classNum} · {grp.board} · {grp.memberIds.length} member(s)
+                          {grp.hiddenByAdmin && (
+                            <span className="ml-2 px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">
+                              Hidden
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-slate-500">{grp.goal}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleModerateGroup(grp.id, grp.hiddenByAdmin ? 'unhide' : 'hide')}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                        >
+                          {grp.hiddenByAdmin ? 'Unhide' : 'Hide'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleModerateGroup(grp.id, 'delete')}
+                          className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 font-semibold cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Certificates Verification & Revocation */}
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Issued Certificates Registry
+              </h3>
+              {(dashboard.issuedCertificates || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No chapter certificates issued yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  {(dashboard.issuedCertificates || []).map((cert) => (
+                    <div key={cert.certificateId} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-slate-900 dark:text-slate-100">
+                          {cert.studentName} · {cert.chapterOrCourse} ({cert.subject})
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500">
+                          ID: {cert.certificateId} · Class {cert.classNum} ({cert.board}) · Accuracy: {cert.accuracyPercent}% · Status: {cert.status.toUpperCase()}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleUpdateCertStatus(cert.certificateId, cert.status === 'valid' ? 'revoked' : 'valid')
+                        }
+                        className={`px-3 py-1.5 rounded-lg font-semibold cursor-pointer ${
+                          cert.status === 'valid'
+                            ? 'border border-rose-200 text-rose-600'
+                            : 'border border-emerald-200 text-emerald-700'
+                        }`}
+                      >
+                        {cert.status === 'valid' ? 'Revoke' : 'Restore Valid'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* AI Content Review Queue */}
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                AI Generated Content Quality Audit ({(dashboard.aiContentReviews || []).length})
+              </h3>
+              {(dashboard.aiContentReviews || []).length === 0 ? (
+                <p className="text-xs text-slate-500">No AI study generations logged yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-96 overflow-y-auto">
+                  {(dashboard.aiContentReviews || []).slice(0, 30).map((rev) => (
+                    <div key={rev.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5 max-w-2xl">
+                        <p className="font-bold text-slate-900 dark:text-slate-100">
+                          [{rev.featureType}] {rev.studentName} · Cl {rev.classNum} ({rev.board}) · {rev.subject} ·{' '}
+                          <span
+                            className={
+                              rev.status === 'flagged'
+                                ? 'text-rose-600'
+                                : rev.status === 'approved'
+                                ? 'text-emerald-600'
+                                : 'text-amber-600'
+                            }
+                          >
+                            {rev.status.toUpperCase()}
+                          </span>
+                        </p>
+                        <p className="text-slate-500 truncate">{rev.promptPreview}</p>
+                        <p className="text-slate-600 dark:text-slate-300 truncate">{rev.outputPreview}</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleReviewAiItem(rev.id, 'approved')}
+                          className="px-2.5 py-1 rounded-lg border border-emerald-200 text-emerald-700 font-semibold cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleReviewAiItem(rev.id, 'flagged')}
+                          className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 font-semibold cursor-pointer"
+                        >
+                          Flag
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}

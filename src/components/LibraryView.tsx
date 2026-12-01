@@ -11,13 +11,16 @@ import {
   ChevronUp,
   Download,
   FileText,
+  Flag,
   Lock,
   MessageSquare,
   PlayCircle,
   Search,
+  ThumbsUp,
   WifiOff,
   X,
 } from 'lucide-react';
+import { apiUrl } from '../lib/api.ts';
 import { getSubjectsForClass } from '../data/curriculum.ts';
 import { getSubjectPalette } from '../data/featureCatalog.ts';
 import type {
@@ -26,6 +29,7 @@ import type {
   ClassTheme,
   FeatureControlConfig,
   FeatureDeepLink,
+  ForumPostRecord,
   LanguageMode,
   PyqPaper,
   QaItem,
@@ -135,22 +139,30 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const pyqMode = featureControls?.modules.pyqPapers || 'enabled';
   const qaMode = featureControls?.modules.qaBank || 'enabled';
 
-  // Interactive Doubt Forum state
-  const [forumPosts, setForumPosts] = useState([
-    {
-      id: 'fp-1',
-      author: 'Riya · Class 10 CBSE',
-      question: 'In mirror formula 1/v + 1/u = 1/f, why is focal length of a concave mirror taken as negative?',
-      reply: 'Doubt Saathi Mentor: By New Cartesian Sign Convention, distances measured opposite to incident light direction (in front of concave mirror) are negative.',
-    },
-    {
-      id: 'fp-2',
-      author: 'Kabir · Class 12 UP Board',
-      question: 'What is the difference between Molarity and Molality for temperature dependence?',
-      reply: 'Doubt Saathi Mentor: Molarity depends on solution volume (changes with temperature), whereas Molality depends on solvent mass (temperature-independent).',
-    },
-  ]);
+  // Persistent Doubt Forum state (connected to /api/forum)
+  const [forumPosts, setForumPosts] = useState<ForumPostRecord[]>([]);
   const [newForumQuestion, setNewForumQuestion] = useState('');
+  const [newForumSubject, setNewForumSubject] = useState('Science');
+  const [forumError, setForumError] = useState<string | null>(null);
+  const [forumReplyDrafts, setForumReplyDrafts] = useState<Record<string, string>>({});
+
+  const loadForumPosts = async () => {
+    try {
+      const resp = await fetch(apiUrl('/api/forum'));
+      if (resp.ok) {
+        const data = (await resp.json()) as { posts?: ForumPostRecord[] };
+        setForumPosts(data.posts || []);
+      }
+    } catch {
+      // Offline graceful
+    }
+  };
+
+  useEffect(() => {
+    if (subTab === 'forum') {
+      void loadForumPosts();
+    }
+  }, [subTab]);
 
   const subjects = useMemo(
     () => ['All', ...getSubjectsForClass(classTheme.classNum, student.stream)],
@@ -272,19 +284,33 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const handlePostForum = (e: React.FormEvent) => {
+  const handlePostForum = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newForumQuestion.trim()) return;
-    setForumPosts((prev) => [
-      {
-        id: `fp-${Date.now()}`,
-        author: `${student.name} · Class ${classTheme.classNum} ${board}`,
-        question: newForumQuestion.trim(),
-        reply: 'Doubt Saathi Auto-Assist: Question posted to the student community. Open Doubt Saathi AI for an instant 3-second step-by-step derivation.',
-      },
-      ...prev,
-    ]);
-    setNewForumQuestion('');
+    setForumError(null);
+    try {
+      const resp = await fetch(apiUrl('/api/forum'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorId: student.id,
+          authorName: student.name,
+          classNum: classTheme.classNum,
+          board,
+          subject: newForumSubject,
+          question: newForumQuestion.trim(),
+        }),
+      });
+      const data = (await resp.json()) as { post?: ForumPostRecord; error?: string };
+      if (!resp.ok) {
+        setForumError(data.error || 'Could not post question.');
+        return;
+      }
+      setNewForumQuestion('');
+      await loadForumPosts();
+    } catch {
+      setForumError('Offline: reconnect to post to the student forum.');
+    }
   };
 
   const handleLibraryBack = () => {
@@ -918,15 +944,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {/* TAB: DOUBT FORUM */}
       {subTab === 'forum' && (
         <div className="space-y-6">
+          {forumError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+              {forumError}
+            </div>
+          )}
           <form
             onSubmit={handlePostForum}
             className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col sm:flex-row gap-3"
           >
+            <select
+              value={newForumSubject}
+              onChange={(e) => setNewForumSubject(e.target.value)}
+              className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold"
+            >
+              {['Science', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Social Science', 'English', 'Hindi'].map((sub) => (
+                <option key={sub} value={sub}>{sub}</option>
+              ))}
+            </select>
             <input
               type="text"
               value={newForumQuestion}
               onChange={(e) => setNewForumQuestion(e.target.value)}
-              placeholder={`Ask a Class ${classTheme.classNum} (${board}) doubt to fellow students & teachers...`}
+              placeholder={`Ask a Class ${classTheme.classNum} (${board}) doubt (phone numbers/links blocked)...`}
               className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
             />
             <button
@@ -943,16 +983,81 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 key={post.id}
                 className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
               >
-                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>{post.author}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>{post.authorName} · Class {post.classNum} {post.board} · {post.subject}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(apiUrl(`/api/forum/${encodeURIComponent(post.id)}/helpful`), { method: 'POST' });
+                        await loadForumPosts();
+                      }}
+                      className="inline-flex items-center gap-1 font-semibold hover:text-indigo-600 cursor-pointer"
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" />
+                      <span>{post.helpfulVotes}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(apiUrl(`/api/forum/${encodeURIComponent(post.id)}/report`), { method: 'POST' });
+                        setForumError('Thread reported to Admin moderation queue.');
+                      }}
+                      className="inline-flex items-center gap-1 text-rose-600 font-semibold cursor-pointer"
+                    >
+                      <Flag className="w-3 h-3" />
+                      <span>Report</span>
+                    </button>
+                  </div>
                 </div>
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {post.question}
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl">
-                  {post.reply}
-                </p>
+                <div className="space-y-2">
+                  {post.replies.map((rep) => (
+                    <p key={rep.id} className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl">
+                      <strong className="text-indigo-600 dark:text-indigo-400">{rep.authorName}: </strong>
+                      {rep.text}
+                    </p>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={forumReplyDrafts[post.id] || ''}
+                    onChange={(e) => setForumReplyDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))}
+                    placeholder="Reply to help this student..."
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setForumError(null);
+                      const resp = await fetch(apiUrl(`/api/forum/${encodeURIComponent(post.id)}/reply`), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          authorId: student.id,
+                          authorName: student.name,
+                          text: forumReplyDrafts[post.id] || '',
+                        }),
+                      });
+                      const data = (await resp.json()) as { error?: string };
+                      if (!resp.ok) {
+                        setForumError(data.error || 'Could not post reply.');
+                        return;
+                      }
+                      setForumReplyDrafts((prev) => ({ ...prev, [post.id]: '' }));
+                      await loadForumPosts();
+                    }}
+                    className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    Reply
+                  </button>
+                </div>
               </div>
             ))}
           </div>

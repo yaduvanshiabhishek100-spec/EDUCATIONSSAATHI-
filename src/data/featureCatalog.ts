@@ -673,6 +673,31 @@ export const FEATURE_PILLARS: FeaturePillar[] = [
       '9–12. Scholarships & Alerts, 60-Second Rapid Blitz, Formula Pinboard & SVG Merit Certificate',
     ],
   },
+  {
+    id: 'pillar-top10-100pct',
+    title: 'Top Features 100% — 10 Essential Board Tools',
+    subtitle: 'Commerce Ratios, Arts History Timeline, Econ Elasticity, Exam Time Split, CGPA & Practicals',
+    colorGradient: 'from-emerald-600 via-teal-500 to-sky-500',
+    surfaceTint: 'bg-emerald-50/85 dark:bg-emerald-950/35',
+    borderTint: 'border-emerald-200 dark:border-emerald-800/80',
+    textTint: 'text-emerald-700 dark:text-emerald-300',
+    targetTab: 'practice',
+    targetTool: 'top_100_essential',
+    count: 10,
+    isNewBoost: true,
+    capabilities: [
+      '1. Commerce Accountancy Ratio Solver (Current, Quick, Working Capital & Net Margin)',
+      '2. Arts & Humanities History Era Timeline & Quick Quiz',
+      '3. Economics Price Elasticity (Ed) & Keynesian Multiplier (K) Lab',
+      '4. Daily 5-Minute Morning Revision Capsule (+Coins)',
+      '5. Exam Hall Time & Section Split Strategy Calculator',
+      '6. NCERT Exact Board Keyword & Definition Bank',
+      '7. Board Percentage, CGPA & Target Marks Calculator',
+      '8. Smart Chapter Study Priority Matrix (Weightage vs Confidence)',
+      '9. Bilingual Essay, Letter & Paragraph Word-Limit Meter',
+      '10. Board Practical File, Project & Internal Marks Tracker',
+    ],
+  },
 ];
 
 export const NEWLY_ADDED_FEATURE_COUNT = FEATURE_PILLARS.filter((p) => p.isNewBoost).reduce(

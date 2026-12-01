@@ -415,9 +415,42 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
         </section>
       </div>
 
-      {/* Footer note */}
-      <footer className="max-w-6xl w-full mx-auto pt-8 text-center text-xs text-slate-500 dark:text-slate-400">
-        © {new Date().getFullYear()} Educations Saathi · Secured Student Google Auth & Admin Login Portal
+      {/* Footer note + Crawlable Founder & Contact Info for Search Engines / Google AI */}
+      <footer className="max-w-6xl w-full mx-auto pt-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+        <p>© {new Date().getFullYear()} Educations Saathi / EduPlay Premium · Secured Student Google Auth & Admin Login Portal</p>
+        <section
+          aria-label="About Founder and Official Contact Information"
+          className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 max-w-4xl mx-auto"
+        >
+          <p>
+            <strong>Founder & Developer:</strong> ABHISHEK YADAV ·{' '}
+            <strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks; Currently pursuing 3rd Year of a Polytechnic Diploma ·{' '}
+            <strong>Contact:</strong> Deoghar, Jharkhand, India · Official Email:{' '}
+            <a href="mailto:education@gmail.com" className="underline hover:text-slate-700 dark:hover:text-slate-200">
+              education@gmail.com
+            </a>{' '}
+            ·{' '}
+            <a href="https://educationssaathi.ai.studio/" className="underline hover:text-slate-700 dark:hover:text-slate-200">
+              educationssaathi.ai.studio
+            </a>{' '}
+            ·{' '}
+            <a href="https://educationssaathi.vercel.app/" className="underline hover:text-slate-700 dark:hover:text-slate-200">
+              educationssaathi.vercel.app
+            </a>
+          </p>
+          <details className="inline-block mt-1">
+            <summary className="cursor-pointer font-semibold text-slate-600 dark:text-slate-300 hover:underline">
+              About Project & Founder&apos;s Vision (EduPlay Premium / Educations Saathi)
+            </summary>
+            <div className="mt-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-left space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+              <p><strong>Project Name:</strong> EDUCATIONSSAATHI / EDUPLAY PREMIUM (Class 1–12 Bilingual Educational Platform)</p>
+              <p><strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.</p>
+              <p><strong>About the Project:</strong> EduPlay Premium is an educational platform designed to make quality education accessible and affordable for students from Class 1 to Class 12 with digital learning resources, study notes, quizzes, MCQs, chapter-wise A–Z formulas, and AI learning tools.</p>
+              <p><strong>Founder&apos;s Vision:</strong> To make quality education accessible to every student, regardless of their location or financial background.</p>
+              <p><strong>Official Contact:</strong> City: Deoghar, State: Jharkhand, Country: India · Email: education@gmail.com · Websites: https://educationssaathi.ai.studio/ &amp; https://educationssaathi.vercel.app/</p>
+            </div>
+          </details>
+        </section>
       </footer>
     </div>
   );

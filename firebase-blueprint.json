@@ -197,6 +197,101 @@
         }
       },
       "required": ["uid", "role"]
+    },
+    "StudentProgress": {
+      "title": "StudentProgress",
+      "description": "Synced student quiz accuracy, weak/strong topics, revision schedule, and earned badges.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "completedChapters": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "weakTopics": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "badges": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "readinessScore": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["studentId", "completedChapters", "weakTopics", "badges", "readinessScore", "createdAt", "updatedAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Verified chapter or course completion certificate.",
+      "type": "object",
+      "properties": {
+        "certificateId": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classNum": { "type": "integer" },
+        "board": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "chapterOrCourse": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "accuracyPercent": { "type": "integer" },
+        "status": { "type": "string", "enum": ["valid", "revoked"] },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["certificateId", "studentId", "studentName", "classNum", "board", "subject", "chapterOrCourse", "accuracyPercent", "status", "issuedAt", "createdAt", "updatedAt"]
+    },
+    "ForumPost": {
+      "title": "ForumPost",
+      "description": "Moderated peer & mentor academic doubt thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "classNum": { "type": "integer" },
+        "board": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "question": { "type": "string", "minLength": 6, "maxLength": 1200 },
+        "helpfulVotes": { "type": "integer" },
+        "reportedCount": { "type": "integer" },
+        "hiddenByAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorId", "authorName", "classNum", "board", "subject", "chapter", "question", "helpfulVotes", "reportedCount", "hiddenByAdmin", "createdAt", "updatedAt"]
+    },
+    "StudyGroup": {
+      "title": "StudyGroup",
+      "description": "Class and board peer study group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "classNum": { "type": "integer" },
+        "board": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "goal": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "hiddenByAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "subject", "chapter", "classNum", "board", "goal", "hiddenByAdmin", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -211,6 +306,22 @@
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminMember" },
       "description": "Trusted administrator membership documents."
+    },
+    "/student_progress/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProgress" },
+      "description": "Student mastery, weakness detection, and earned badges."
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Verified chapter and course completion certificates."
+    },
+    "/forum_posts/{postId}": {
+      "schema": { "$ref": "#/entities/ForumPost" },
+      "description": "Moderated academic doubt forum threads."
+    },
+    "/study_groups/{groupId}": {
+      "schema": { "$ref": "#/entities/StudyGroup" },
+      "description": "Moderated peer study groups by class and board."
     }
   }
 }
