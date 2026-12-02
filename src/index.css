@@ -27,18 +27,65 @@
 }
 
 .rainbow-border {
-  background: linear-gradient(90deg, #ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7);
+  background: linear-gradient(90deg, #ef4444, #f97316, #eab308, #22c55e, #3b82f6, #4f46e5, #8b5cf6);
 }
 
 .rainbow-text {
-  background-image: linear-gradient(90deg, #dc2626 0%, #ea580c 16%, #ca8a04 32%, #16a34a 50%, #0891b2 68%, #2563eb 84%, #9333ea 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  /* Readable high-contrast fallback when background-clip: text is unsupported */
+  color: #1d4ed8;
+  overflow-wrap: anywhere;
 }
 
 .dark .rainbow-text {
-  background-image: linear-gradient(90deg, #f87171 0%, #fb923c 16%, #facc15 32%, #4ade80 50%, #22d3ee 68%, #60a5fa 84%, #c084fc 100%);
+  color: #93c5fd;
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .rainbow-text {
+    background-image: linear-gradient(
+      90deg,
+      #dc2626 0%,
+      #ea580c 16%,
+      #ca8a04 33%,
+      #16a34a 50%,
+      #2563eb 67%,
+      #4f46e5 83%,
+      #7c3aed 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .dark .rainbow-text {
+    background-image: linear-gradient(
+      90deg,
+      #f87171 0%,
+      #fb923c 16%,
+      #facc15 33%,
+      #4ade80 50%,
+      #60a5fa 67%,
+      #818cf8 83%,
+      #c084fc 100%
+    );
+    color: transparent;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rainbow-text {
+      animation: saathiRainbowShift 8s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes saathiRainbowShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
 }
 
 /* Smooth print styling for payment receipts & notes */

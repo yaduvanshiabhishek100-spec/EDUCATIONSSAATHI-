@@ -761,7 +761,7 @@ export const TopTenEduSuite: React.FC<TopTenEduSuiteProps> = ({ classTheme, onEa
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 dark:bg-slate-800/70">
                   <tr>
@@ -1051,7 +1051,7 @@ export const TopTenEduSuite: React.FC<TopTenEduSuiteProps> = ({ classTheme, onEa
             <h3 className="text-lg font-extrabold text-slate-900 dark:text-slate-100 self-start">
               6. Trigonometry Unit Circle & ASTC Visualizer
             </h3>
-            <svg viewBox="0 0 240 240" className="w-64 h-64 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <svg viewBox="0 0 240 240" className="w-full max-w-[256px] aspect-square bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
               <line x1="20" y1="120" x2="220" y2="120" stroke="#94a3b8" strokeWidth="1" />
               <line x1="120" y1="20" x2="120" y2="220" stroke="#94a3b8" strokeWidth="1" />
               <circle cx="120" cy="120" r="80" fill="none" stroke="#6366f1" strokeWidth="2" />
@@ -1306,7 +1306,7 @@ export const TopTenEduSuite: React.FC<TopTenEduSuiteProps> = ({ classTheme, onEa
               value={revTopic}
               onChange={(e) => setRevTopic(e.target.value)}
               placeholder="Enter chapter/topic name..."
-              className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             />
             <button
               type="submit"

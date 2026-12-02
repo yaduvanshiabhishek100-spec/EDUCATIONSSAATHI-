@@ -22,6 +22,7 @@ interface AuthGatewayProps {
   onChangeScreenTheme?: (themeId: string) => void;
   onGoogleLoginComplete: () => void;
   onAdminLoginSuccess: (session: { token: string; role: string; userId: string }) => void;
+  onOpenFounderAbout?: () => void;
 }
 
 export const AuthGateway: React.FC<AuthGatewayProps> = ({
@@ -31,6 +32,7 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
   onChangeScreenTheme,
   onGoogleLoginComplete,
   onAdminLoginSuccess,
+  onOpenFounderAbout,
 }) => {
   const activeScreenTheme = getScreenTheme(screenThemeId);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -130,28 +132,28 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
     <div className={`min-h-screen ${activeScreenTheme.authBg} text-slate-900 dark:text-slate-100 flex flex-col justify-between p-4 sm:p-8 transition-colors`}>
       {/* Top Hero Header */}
       <div className="max-w-6xl w-full mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20">
-              <GraduationCap className="w-6 h-6" />
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 min-w-0 max-w-full">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+              <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-600 dark:from-sky-300 dark:via-violet-300 dark:to-pink-300 bg-clip-text text-transparent">
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-700 via-purple-700 to-rose-600 dark:from-sky-300 dark:via-violet-300 dark:to-pink-300 bg-clip-text text-transparent">
                 Educations Saathi
               </h1>
-              <p className="rainbow-text text-xs sm:text-sm font-extrabold tracking-wide leading-snug">
-                Developed by :- ABHISHEK KUMAR
+              <p className="rainbow-text text-[11px] sm:text-xs font-extrabold tracking-wide leading-snug">
+                DEVELOPED BY: ABHISHEK YADAV
               </p>
-              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+              <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-slate-400">
                 Class 1–12 Bilingual Learning · {TOTAL_FEATURE_COUNT}+ Features · Doubt Saathi AI
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 max-w-full">
             {onChangeScreenTheme && (
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm">
-                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mr-1">
+              <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm max-w-full">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mr-0.5">
                   Theme:
                 </span>
                 {SCREEN_THEMES.map((theme) => (
@@ -162,7 +164,7 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
                     aria-label={`Select ${theme.name} theme`}
                     onClick={() => onChangeScreenTheme(theme.id)}
                     style={{ backgroundColor: theme.swatchHex }}
-                    className={`w-4 h-4 rounded-full transition-transform cursor-pointer ${
+                    className={`w-4 h-4 rounded-full transition-transform cursor-pointer shrink-0 ${
                       activeScreenTheme.id === theme.id
                         ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white scale-110'
                         : 'opacity-80 hover:opacity-100 hover:scale-105'
@@ -172,7 +174,7 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
               </div>
             )}
 
-            <div className="flex items-center p-1 rounded-xl bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-wrap items-center p-1 rounded-xl bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm max-w-full">
               {[
                 { id: 'en', label: 'EN' },
                 { id: 'hi', label: 'हिन्दी' },
@@ -182,7 +184,7 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
                   key={l.id}
                   type="button"
                   onClick={() => onChangeLanguage(l.id as LanguageMode)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     language === l.id
                       ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -196,13 +198,13 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
         </div>
 
         {/* Colorful Welcome Banner */}
-        <div className={`p-6 sm:p-8 rounded-3xl bg-gradient-to-r ${activeScreenTheme.accentGradient} text-white shadow-xl shadow-indigo-500/20 flex flex-col md:flex-row md:items-center justify-between gap-6`}>
-          <div className="space-y-2 max-w-2xl">
+        <div className={`p-5 sm:p-8 rounded-3xl bg-gradient-to-r ${activeScreenTheme.accentGradient} text-white shadow-xl shadow-indigo-500/20 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6`}>
+          <div className="space-y-2 max-w-2xl min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-amber-200 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 shrink-0" />
               <span>Welcome to Educations Saathi Portal</span>
             </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
+            <h2 className="text-xl sm:text-3xl font-extrabold leading-tight">
               {language === 'hi'
                 ? 'अपना पोर्टल चुनें — Student Login या Admin Login'
                 : language === 'hinglish'
@@ -215,18 +217,18 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
                 : 'Students sign in seamlessly with Google to sync notes, labs, coins & tests. Admins unlock management tools with verified credentials.'}
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-3 shrink-0 text-center">
-            <div className="px-3.5 py-3 rounded-2xl bg-white/15 backdrop-blur-sm">
-              <p className="text-lg font-extrabold tabular-nums">{TOTAL_FEATURE_COUNT}+</p>
-              <p className="text-[11px] text-indigo-100">Features</p>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0 text-center">
+            <div className="px-2 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl bg-white/15 backdrop-blur-sm">
+              <p className="text-base sm:text-lg font-extrabold tabular-nums">{TOTAL_FEATURE_COUNT}+</p>
+              <p className="text-[10px] sm:text-[11px] text-indigo-100">Features</p>
             </div>
-            <div className="px-3.5 py-3 rounded-2xl bg-white/15 backdrop-blur-sm">
-              <p className="text-lg font-extrabold tabular-nums">1–12</p>
-              <p className="text-[11px] text-indigo-100">All Classes</p>
+            <div className="px-2 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl bg-white/15 backdrop-blur-sm">
+              <p className="text-base sm:text-lg font-extrabold tabular-nums">1–12</p>
+              <p className="text-[10px] sm:text-[11px] text-indigo-100">All Classes</p>
             </div>
-            <div className="px-3.5 py-3 rounded-2xl bg-white/15 backdrop-blur-sm">
-              <p className="text-lg font-extrabold tabular-nums">24/7</p>
-              <p className="text-[11px] text-indigo-100">Doubt AI</p>
+            <div className="px-2 sm:px-3.5 py-2.5 sm:py-3 rounded-2xl bg-white/15 backdrop-blur-sm">
+              <p className="text-base sm:text-lg font-extrabold tabular-nums">24/7</p>
+              <p className="text-[10px] sm:text-[11px] text-indigo-100">Doubt AI</p>
             </div>
           </div>
         </div>
@@ -234,46 +236,46 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
         {/* Dual Login Sections */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           {/* SECTION 1: STUDENT LOGIN (SIGN IN WITH GOOGLE) */}
-          <section className="rounded-3xl border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-slate-900 shadow-lg shadow-emerald-500/5 overflow-hidden flex flex-col justify-between">
+          <section className="min-w-0 rounded-3xl border border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-slate-900 shadow-lg shadow-emerald-500/5 overflow-hidden flex flex-col justify-between">
             <div>
-              <div className="p-6 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 text-white">
+              <div className="p-5 sm:p-6 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 text-white">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shrink-0">
                       <BookOpen className="w-6 h-6" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-50">
                         Section 1 · For Learners
                       </p>
-                      <h3 className="text-xl font-extrabold">Students Login</h3>
+                      <h3 className="text-lg sm:text-xl font-extrabold">Students Login</h3>
                     </div>
                   </div>
                   <Award className="w-6 h-6 text-amber-200 shrink-0" />
                 </div>
               </div>
 
-              <div className="p-6 sm:p-7 space-y-5">
+              <div className="p-5 sm:p-7 space-y-5">
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   {language === 'hi'
                     ? 'अपने Google अकाउंट से साइन इन करें और Class 1–12 नोट्स, PYQs, Doubt Saathi AI, विज्ञान प्रयोगशाला और रिवॉर्ड्स का उपयोग शुरू करें।'
                     : 'Sign in with your Google account to access Class 1–12 NCERT Notes, 10-Year PYQs, Doubt Saathi AI, Science Labs, Maths Arena, and saved progress.'}
                 </p>
 
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-50 dark:from-sky-950/40 dark:to-indigo-950/40 border border-sky-200/80 dark:border-sky-800/50">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 sm:gap-3 text-xs">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-sky-50 to-indigo-50 dark:from-sky-950/40 dark:to-indigo-950/40 border border-sky-200/80 dark:border-sky-800/50">
                     <p className="font-bold text-sky-900 dark:text-sky-200">Doubt Saathi AI</p>
                     <p className="text-slate-600 dark:text-slate-400 mt-0.5">Instant EN/HI/Hinglish help</p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-200/80 dark:border-emerald-800/50">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-200/80 dark:border-emerald-800/50">
                     <p className="font-bold text-emerald-900 dark:text-emerald-200">{TOTAL_FEATURE_COUNT}+ Tools & Labs</p>
                     <p className="text-slate-600 dark:text-slate-400 mt-0.5">Mock tests, flashcards & labs</p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40 border border-amber-200/80 dark:border-amber-800/50">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40 border border-amber-200/80 dark:border-amber-800/50">
                     <p className="font-bold text-amber-900 dark:text-amber-200">Cloud Sync</p>
                     <p className="text-slate-600 dark:text-slate-400 mt-0.5">Save coins, class & streaks</p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/40 dark:to-pink-950/40 border border-rose-200/80 dark:border-rose-800/50">
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/40 dark:to-pink-950/40 border border-rose-200/80 dark:border-rose-800/50">
                     <p className="font-bold text-rose-900 dark:text-rose-200">All Boards</p>
                     <p className="text-slate-600 dark:text-slate-400 mt-0.5">CBSE, ICSE & State Boards</p>
                   </div>
@@ -415,42 +417,23 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
         </section>
       </div>
 
-      {/* Footer note + Crawlable Founder & Contact Info for Search Engines / Google AI */}
+      {/* Footer with Official Social Links & Small Public Founder Link */}
       <footer className="max-w-6xl w-full mx-auto pt-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
-        <p>© {new Date().getFullYear()} Educations Saathi / EduPlay Premium · Secured Student Google Auth & Admin Login Portal</p>
-        <section
-          aria-label="About Founder and Official Contact Information"
-          className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 max-w-4xl mx-auto"
-        >
-          <p>
-            <strong>Founder & Developer:</strong> ABHISHEK YADAV ·{' '}
-            <strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks; Currently pursuing 3rd Year of a Polytechnic Diploma ·{' '}
-            <strong>Contact:</strong> Deoghar, Jharkhand, India · Official Email:{' '}
-            <a href="mailto:education@gmail.com" className="underline hover:text-slate-700 dark:hover:text-slate-200">
-              education@gmail.com
-            </a>{' '}
-            ·{' '}
-            <a href="https://educationssaathi.ai.studio/" className="underline hover:text-slate-700 dark:hover:text-slate-200">
-              educationssaathi.ai.studio
-            </a>{' '}
-            ·{' '}
-            <a href="https://educationssaathi.vercel.app/" className="underline hover:text-slate-700 dark:hover:text-slate-200">
-              educationssaathi.vercel.app
-            </a>
-          </p>
-          <details className="inline-block mt-1">
-            <summary className="cursor-pointer font-semibold text-slate-600 dark:text-slate-300 hover:underline">
-              About Project & Founder&apos;s Vision (EduPlay Premium / Educations Saathi)
-            </summary>
-            <div className="mt-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-left space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
-              <p><strong>Project Name:</strong> EDUCATIONSSAATHI / EDUPLAY PREMIUM (Class 1–12 Bilingual Educational Platform)</p>
-              <p><strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.</p>
-              <p><strong>About the Project:</strong> EduPlay Premium is an educational platform designed to make quality education accessible and affordable for students from Class 1 to Class 12 with digital learning resources, study notes, quizzes, MCQs, chapter-wise A–Z formulas, and AI learning tools.</p>
-              <p><strong>Founder&apos;s Vision:</strong> To make quality education accessible to every student, regardless of their location or financial background.</p>
-              <p><strong>Official Contact:</strong> City: Deoghar, State: Jharkhand, Country: India · Email: education@gmail.com · Websites: https://educationssaathi.ai.studio/ &amp; https://educationssaathi.vercel.app/</p>
-            </div>
-          </details>
-        </section>
+        <p>© {new Date().getFullYear()} Educations Saathi / EduPlay Premium · Secured Student Google Auth &amp; Admin Login Portal</p>
+        <div className="pt-1 flex items-center justify-center gap-4">
+          <a
+            href="/about-founder"
+            onClick={(e) => {
+              if (onOpenFounderAbout) {
+                e.preventDefault();
+                onOpenFounderAbout();
+              }
+            }}
+            className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
+          >
+            About
+          </a>
+        </div>
       </footer>
     </div>
   );

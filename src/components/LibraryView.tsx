@@ -21,9 +21,11 @@ import {
   X,
 } from 'lucide-react';
 import { apiUrl } from '../lib/api.ts';
-import { getSubjectsForClass } from '../data/curriculum.ts';
+import { getSubjectsForClass, STREAMS } from '../data/curriculum.ts';
+import { PAGE_SPLIT_TOKEN } from '../data/packs/studyPackTypes.ts';
 import { getSubjectPalette } from '../data/featureCatalog.ts';
 import type {
+  AcademicStream,
   BoardName,
   ChapterNote,
   ClassTheme,
@@ -62,6 +64,12 @@ interface LibraryViewProps {
 function splitLongTextIntoPages(text: string, approxChars = 2800): string[] {
   const clean = text.replace(/\r\n/g, '\n').trim();
   if (!clean) return [];
+  if (clean.includes(PAGE_SPLIT_TOKEN)) {
+    return clean
+      .split(PAGE_SPLIT_TOKEN)
+      .map((page) => page.trim())
+      .filter(Boolean);
+  }
   const paragraphs = clean.split(/\n{2,}/);
   const pages: string[] = [];
   let current = '';
@@ -116,6 +124,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const isHi = language === 'hi';
   const [search, setSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState<string>('All');
+  const [selectedClassFilter, setSelectedClassFilter] = useState<'all' | number>('all');
+  const [selectedStreamFilter, setSelectedStreamFilter] = useState<'All' | AcademicStream>('All');
   const [expandedPyq, setExpandedPyq] = useState<string | null>(pyqs[0]?.id || null);
   const [showRawPyqIds, setShowRawPyqIds] = useState<Record<string, boolean>>({});
   const [expandedQa, setExpandedQa] = useState<string | null>(qaItems[0]?.id || null);
@@ -133,7 +143,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   useEffect(() => {
     setNotePageIdx(0);
     setShowAllNotePages(false);
-  }, [selectedNote?.id]);
+  }, [selectedNote?.id, language]);
 
   const notesMode = featureControls?.modules.notesLibrary || 'enabled';
   const pyqMode = featureControls?.modules.pyqPapers || 'enabled';
@@ -164,10 +174,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     }
   }, [subTab]);
 
-  const subjects = useMemo(
-    () => ['All', ...getSubjectsForClass(classTheme.classNum, student.stream)],
-    [classTheme.classNum, student.stream]
-  );
+  const subjects = useMemo(() => {
+    const activeCls = selectedClassFilter === 'all' ? classTheme.classNum : selectedClassFilter;
+    const activeStream = selectedStreamFilter === 'All' ? student.stream : selectedStreamFilter;
+    const base = getSubjectsForClass(activeCls, activeStream);
+    const dynamic = [
+      ...notes
+        .filter((n) => selectedClassFilter === 'all' || (n.classRange[0] <= selectedClassFilter && n.classRange[1] >= selectedClassFilter))
+        .map((n) => n.subject),
+      ...qaItems
+        .filter((q) => selectedClassFilter === 'all' || q.classNum === selectedClassFilter)
+        .map((q) => q.subject),
+    ];
+    return ['All', ...Array.from(new Set([...base, ...dynamic]))];
+  }, [classTheme.classNum, student.stream, selectedClassFilter, selectedStreamFilter, notes, qaItems]);
 
   useEffect(() => {
     if (selectedSubject !== 'All' && !subjects.includes(selectedSubject)) {
@@ -175,51 +195,78 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     }
   }, [subjects, selectedSubject]);
 
+  const matchesStream = (itemStream?: AcademicStream) => {
+    if (selectedStreamFilter === 'All') return true;
+    if (!itemStream || itemStream === 'General') return true;
+    return itemStream === selectedStreamFilter;
+  };
+
   const filteredNotes = useMemo(() => {
     const q = search.trim().toLowerCase();
     return notes.filter((n) => {
+      const clsOk =
+        selectedClassFilter === 'all' ||
+        (n.classRange[0] <= selectedClassFilter && n.classRange[1] >= selectedClassFilter);
+      const stOk = matchesStream(n.stream);
       const subOk = selectedSubject === 'All' || n.subject === selectedSubject;
       const qOk =
         !q ||
         n.title.toLowerCase().includes(q) ||
         n.titleHi.toLowerCase().includes(q) ||
         n.subject.toLowerCase().includes(q) ||
-        n.summary.toLowerCase().includes(q);
-      return subOk && qOk;
+        n.summary.toLowerCase().includes(q) ||
+        (n.summaryHi || '').toLowerCase().includes(q);
+      return clsOk && stOk && subOk && qOk;
     });
-  }, [notes, search, selectedSubject]);
+  }, [notes, search, selectedSubject, selectedClassFilter, selectedStreamFilter]);
 
   const filteredPyqs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return pyqs.filter((p) => {
+      const clsOk = selectedClassFilter === 'all' || p.classNum === selectedClassFilter;
+      const stOk = matchesStream(p.stream);
       const subOk = selectedSubject === 'All' || p.subject === selectedSubject;
       const qOk =
         !q ||
         p.title.toLowerCase().includes(q) ||
+        (p.titleHi || '').toLowerCase().includes(q) ||
         p.board.toLowerCase().includes(q) ||
+        p.subject.toLowerCase().includes(q) ||
         String(p.year).includes(q);
-      return subOk && qOk;
+      return clsOk && stOk && subOk && qOk;
     });
-  }, [pyqs, search, selectedSubject]);
+  }, [pyqs, search, selectedSubject, selectedClassFilter, selectedStreamFilter]);
 
   const filteredQas = useMemo(() => {
     const q = search.trim().toLowerCase();
     return qaItems.filter((item) => {
+      const clsOk = selectedClassFilter === 'all' || item.classNum === selectedClassFilter;
+      const stOk = matchesStream(item.stream);
       const subOk = selectedSubject === 'All' || item.subject === selectedSubject;
       const qOk =
         !q ||
         item.title.toLowerCase().includes(q) ||
+        (item.titleHi || '').toLowerCase().includes(q) ||
         item.topic.toLowerCase().includes(q) ||
         item.subject.toLowerCase().includes(q) ||
-        item.questions.some((entry) => entry.question.toLowerCase().includes(q));
-      return subOk && qOk;
+        item.questions.some(
+          (entry) =>
+            entry.question.toLowerCase().includes(q) ||
+            (entry.questionHi || '').toLowerCase().includes(q)
+        );
+      return clsOk && stOk && subOk && qOk;
     });
-  }, [qaItems, search, selectedSubject]);
+  }, [qaItems, search, selectedSubject, selectedClassFilter, selectedStreamFilter]);
+
+  const activeFullNoteContent = useMemo(() => {
+    if (!selectedNote) return '';
+    return isHi && selectedNote.fullContentHi ? selectedNote.fullContentHi : selectedNote.fullContent || '';
+  }, [selectedNote, isHi]);
 
   const notePages = useMemo(() => {
-    if (!selectedNote?.fullContent) return [];
-    return splitLongTextIntoPages(selectedNote.fullContent, 2800);
-  }, [selectedNote?.fullContent]);
+    if (!activeFullNoteContent) return [];
+    return splitLongTextIntoPages(activeFullNoteContent, 2800);
+  }, [activeFullNoteContent]);
 
   const videoCatalog = [
     {
@@ -249,17 +296,20 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   ];
 
   const handleDownloadTextNote = (note: ChapterNote) => {
+    const useHiContent = isHi && note.fullContentHi;
+    const rawBody = useHiContent ? note.fullContentHi! : note.fullContent || '';
+    const cleanBody = rawBody.split(PAGE_SPLIT_TOKEN).join('\n\n----------------------------------------\n\n');
     const parts = [
       `EDUCATIONS SAATHI — CHAPTER NOTES`,
       `Title: ${note.title} (${note.titleHi})`,
       `Subject: ${note.subject} | Chapter ${note.chapterNumber} | ${note.board}`,
       '',
       `SUMMARY:`,
-      note.summary,
+      isHi && note.summaryHi ? note.summaryHi : note.summary,
     ];
 
-    if (note.fullContent) {
-      parts.push('', 'FULL CHAPTER STUDY MATERIAL:', note.fullContent);
+    if (cleanBody) {
+      parts.push('', 'COMPLETE 10-PAGE STUDY MATERIAL:', cleanBody);
     } else {
       parts.push(
         '',
@@ -273,7 +323,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         ...note.importantQuestions.map((q, i) => `${i + 1}. ${q}`)
       );
     }
-    parts.push('', `TOPPER TIP: ${note.topperTip}`);
+    parts.push('', `TOPPER TIP: ${isHi && note.topperTipHi ? note.topperTipHi : note.topperTip}`);
 
     const blob = new Blob([parts.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -404,6 +454,51 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </div>
       </div>
 
+      {/* Class 9–12 & Stream Quick Filter Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {([
+            { id: 'all', label: isHi ? 'सभी कक्षाएँ' : 'All Classes' },
+            { id: 9, label: 'Class 9' },
+            { id: 10, label: 'Class 10' },
+            { id: 11, label: 'Class 11' },
+            { id: 12, label: 'Class 12' },
+          ] as const).map((cls) => (
+            <button
+              key={String(cls.id)}
+              type="button"
+              onClick={() => setSelectedClassFilter(cls.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                selectedClassFilter === cls.id
+                  ? `${classTheme.accentBg} text-white border-transparent`
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {cls.label}
+            </button>
+          ))}
+        </div>
+
+        {(selectedClassFilter === 'all' || selectedClassFilter >= 11) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['All', ...STREAMS] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setSelectedStreamFilter(st)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                  selectedStreamFilter === st
+                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-transparent'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {st === 'All' ? (isHi ? 'सभी संकाय' : 'All Streams') : st}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Colorful Subject Filter Strip */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
         {subjects.map((sub) => {
@@ -430,17 +525,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       {/* Chapter Reader Modal/Panel */}
       {selectedNote && (
-        <div className="p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
+        <div className="p-5 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+            <div className="space-y-1 min-w-0 flex-1">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {selectedNote.subject} · Chapter {selectedNote.chapterNumber} · {selectedNote.board} · {selectedNote.readMinutes} min read
               </p>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 break-words">
                 {language === 'hi' ? selectedNote.titleHi : selectedNote.title}
               </h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => onSelectNote(null)}
@@ -485,15 +580,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {isHi && selectedNote.summaryHi ? selectedNote.summaryHi : selectedNote.summary}
               </p>
 
-              {/* Multi-Page Reader for 50+ Page Copy-Pasted Notes */}
-              {selectedNote.fullContent && notePages.length > 0 && (
+              {/* Multi-Page Reader (10-Page Hindi & English Bilingual Support) */}
+              {activeFullNoteContent && notePages.length > 0 && (
                 <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                     <div>
                       <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                         <BookOpen className="w-4 h-4" />
                         <span>
-                          Complete Study Notes Reader ({selectedNote.estimatedPages || notePages.length} Pages)
+                          {isHi
+                            ? `संपूर्ण अध्ययन नोट्स रीडर (${selectedNote.estimatedPages || notePages.length} पृष्ठ · हिंदी माध्यम)`
+                            : `Complete Study Notes Reader (${selectedNote.estimatedPages || notePages.length} Pages)`}
                         </span>
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -525,7 +622,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   </div>
 
                   <div className="max-h-[520px] overflow-y-auto pr-2 text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                    {showAllNotePages ? selectedNote.fullContent : notePages[notePageIdx]}
+                    {showAllNotePages
+                      ? activeFullNoteContent.split(PAGE_SPLIT_TOKEN).join('\n\n────────────────────────\n\n')
+                      : notePages[notePageIdx]}
                   </div>
 
                   {!showAllNotePages && notePages.length > 1 && (
@@ -863,10 +962,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   >
                     <div>
                       <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {qa.subject} · Class {qa.classNum} · {qa.board} · {qa.questions.length} Q&As
+                        {qa.subject} · Class {qa.classNum}
+                        {qa.stream && qa.stream !== 'General' ? ` (${qa.stream})` : ''} · {qa.board} · {qa.questions.length} Important Q&As
                       </p>
                       <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
-                        {qa.title}
+                        {isHi && qa.titleHi ? qa.titleHi : qa.title}
                       </h3>
                     </div>
                     {isOpen ? <ChevronUp className="w-5 h-5 text-slate-400 shrink-0" /> : <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />}
@@ -890,11 +990,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       ) : (
                         qa.questions.map((entry, idx) => (
                           <div key={idx} className="space-y-2 pb-3 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
-                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                              Q{idx + 1}. {entry.question}
-                            </p>
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                Q{idx + 1}. {isHi && entry.questionHi ? entry.questionHi : entry.question}
+                              </p>
+                              {entry.marks && (
+                                <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
+                                  [{entry.marks}M]
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl leading-relaxed whitespace-pre-wrap">
-                              <span className="font-semibold">Answer:</span> {entry.answer}
+                              <span className="font-semibold">{isHi ? 'उत्तर:' : 'Answer:'}</span>{' '}
+                              {isHi && entry.answerHi ? entry.answerHi : entry.answer}
                             </p>
                           </div>
                         ))

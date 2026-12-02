@@ -131,19 +131,46 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
     onChangeLanguage?.(lng);
   };
   const activeToolMode = getToolAccessMode(activeTool, featureControls);
-  // Mock Test Engine state
+  // Mock Test & Chapter Quiz Engine state
+  const [quizClass, setQuizClass] = useState<'all' | number>('all');
+  const [quizStream, setQuizStream] = useState<'All' | 'Science' | 'Commerce' | 'Arts'>('All');
   const [quizSubject, setQuizSubject] = useState<string>('All');
+  const [quizChapterTopic, setQuizChapterTopic] = useState<string>('All');
+  const [quizMode, setQuizMode] = useState<'all' | 'mcq' | 'quiz'>('mcq');
   const [quizDifficulty, setQuizDifficulty] = useState<'All' | 'Easy' | 'Medium' | 'Hard'>('All');
-  const filteredMcqs = mcqs.filter(
-    (q) =>
-      (quizSubject === 'All' || q.subject === quizSubject) &&
-      (quizDifficulty === 'All' || q.difficulty === quizDifficulty)
+
+  const baseBank = mcqs.filter((q) => {
+    const clsOk = quizClass === 'all' || q.classNum === quizClass;
+    const stOk = quizStream === 'All' || !q.stream || q.stream === 'General' || q.stream === quizStream;
+    const subOk = quizSubject === 'All' || q.subject === quizSubject;
+    const modeOk = quizMode === 'all' || (quizMode === 'quiz' ? Boolean(q.isQuiz) : !q.isQuiz);
+    const diffOk = quizDifficulty === 'All' || q.difficulty === quizDifficulty;
+    return clsOk && stOk && subOk && modeOk && diffOk;
+  });
+
+  const availableSubjects = Array.from(
+    new Set(
+      mcqs
+        .filter((q) => (quizClass === 'all' || q.classNum === quizClass) && (quizStream === 'All' || !q.stream || q.stream === 'General' || q.stream === quizStream))
+        .map((m) => m.subject)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  const availableChapters = Array.from(
+    new Set(baseBank.map((q) => q.chapterPackId || q.topic).filter(Boolean))
   );
-  const quizSet = filteredMcqs.length > 0 ? filteredMcqs : mcqs;
+
+  const filteredMcqs = baseBank.filter(
+    (q) => quizChapterTopic === 'All' || (q.chapterPackId || q.topic) === quizChapterTopic
+  );
+  const quizSet = (filteredMcqs.length > 0 ? filteredMcqs : mcqs.slice(0, 20)).slice(
+    0,
+    quizChapterTopic === 'All' && quizSubject === 'All' ? 20 : 100
+  );
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(300);
+  const [secondsLeft, setSecondsLeft] = useState(600);
   const [timerRunning, setTimerRunning] = useState(false);
 
   useEffect(() => {
@@ -592,8 +619,85 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
             )}
           </div>
 
-          <aside className="lg:col-span-4 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5">
-            <div className="space-y-2">
+          <aside className="lg:col-span-4 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                {isHi ? 'प्रैक्टिस मोड चुनें' : 'Practice Mode (20 MCQ vs 20 Quiz)'}
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { id: 'mcq', label: isHi ? '20 MCQ' : 'Chapter MCQs' },
+                  { id: 'quiz', label: isHi ? '20 क्विज़' : 'Chapter Quiz' },
+                  { id: 'all', label: isHi ? 'सभी' : 'Mixed' },
+                ] as const).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setQuizMode(m.id);
+                      setCurrentIdx(0);
+                      setSubmitted(false);
+                    }}
+                    className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                      quizMode === m.id
+                        ? `${classTheme.accentBg} text-white border-transparent`
+                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  Class
+                </label>
+                <select
+                  value={quizClass}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setQuizClass(v === 'all' ? 'all' : Number(v));
+                    setQuizSubject('All');
+                    setQuizChapterTopic('All');
+                    setCurrentIdx(0);
+                    setSubmitted(false);
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  <option value="all">All (9–12)</option>
+                  <option value={9}>Class 9</option>
+                  <option value={10}>Class 10</option>
+                  <option value={11}>Class 11</option>
+                  <option value={12}>Class 12</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  Stream (11–12)
+                </label>
+                <select
+                  value={quizStream}
+                  onChange={(e) => {
+                    setQuizStream(e.target.value as 'All' | 'Science' | 'Commerce' | 'Arts');
+                    setQuizSubject('All');
+                    setQuizChapterTopic('All');
+                    setCurrentIdx(0);
+                    setSubmitted(false);
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  <option value="All">All Streams</option>
+                  <option value="Science">Science</option>
+                  <option value="Commerce">Commerce</option>
+                  <option value="Arts">Arts</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
                 Filter Subject Bank
               </label>
@@ -601,18 +705,43 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                 value={quizSubject}
                 onChange={(e) => {
                   setQuizSubject(e.target.value);
+                  setQuizChapterTopic('All');
                   setCurrentIdx(0);
                   setSubmitted(false);
                 }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100"
               >
-                {['All', ...Array.from(new Set(mcqs.map((m) => m.subject)))].map((s) => (
+                {['All', ...availableSubjects].map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
               </select>
             </div>
+
+            {availableChapters.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  {isHi ? 'अध्याय / सेट चुनें (20 प्रश्न प्रति अध्याय)' : 'Chapter Set (20 Questions / Chapter)'}
+                </label>
+                <select
+                  value={quizChapterTopic}
+                  onChange={(e) => {
+                    setQuizChapterTopic(e.target.value);
+                    setCurrentIdx(0);
+                    setSubmitted(false);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  <option value="All">{isHi ? 'सभी अध्याय (शीर्ष 20 प्रश्न)' : 'All Sets (Top 20 Preview)'}</option>
+                  {availableChapters.map((ch) => (
+                    <option key={ch} value={ch}>
+                      {ch}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="space-y-2">
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
@@ -1062,7 +1191,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[220px]">
+              <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[220px] min-w-0">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"

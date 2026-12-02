@@ -421,21 +421,21 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
 
             {/* Coupon Bar */}
             <div className="space-y-2">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
+              <div className="flex gap-2 min-w-0">
+                <div className="relative flex-1 min-w-0">
                   <Tag className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                     placeholder="Have a coupon? Try SAATHI20 or FESTIVE50"
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-100"
+                    className="w-full min-w-0 pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleApplyCoupon()}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
                 >
                   Apply
                 </button>
@@ -486,10 +486,10 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
                   </p>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 dark:text-slate-400">Direct UPI ID</p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <code className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 truncate">
+                  <div className="mt-1 flex items-center gap-2 min-w-0">
+                    <code className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 truncate min-w-0 flex-1">
                       {upiConfig.upiId}
                     </code>
                     <button
@@ -715,11 +715,11 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
         )}
 
         {receiptPayment && (
-          <div className="mt-4 p-6 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
+          <div className="mt-4 p-5 sm:p-6 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <p className="text-xs text-slate-500">Educations Saathi Official Receipt</p>
-                <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 break-words">
                   Receipt #{receiptPayment.id}
                 </h4>
               </div>
@@ -794,14 +794,14 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
               onAddProfile(newProfileName.trim(), newProfileClass, student.board);
               setNewProfileName('');
             }}
-            className="flex gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+            className="flex flex-wrap sm:flex-nowrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
           >
             <input
               type="text"
               value={newProfileName}
               onChange={(e) => setNewProfileName(e.target.value)}
               placeholder="Sibling name"
-              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              className="flex-1 min-w-[120px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             />
             <select
               value={newProfileClass}
@@ -815,23 +815,23 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
             <button
               type="submit"
               title="Add student profile"
-              className={`px-3 py-2 rounded-xl text-white cursor-pointer ${classTheme.accentBg}`}
+              className={`px-3 py-2 rounded-xl text-white cursor-pointer shrink-0 ${classTheme.accentBg}`}
             >
               <UserPlus className="w-4 h-4" />
             </button>
           </form>
         </div>
 
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 min-w-0">
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Share2 className="w-4 h-4" />
+            <Share2 className="w-4 h-4 shrink-0" />
             <span>Refer & Earn Free Premium</span>
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             Share your referral code with classmates. Both of you receive +100 Saathi Coins and 7 bonus Premium days when they join!
           </p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <code className="flex-1 min-w-0 truncate px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
               {student.referralCode}
             </code>
             <button
@@ -841,16 +841,16 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
                 setCopiedRef(true);
                 setTimeout(() => setCopiedRef(false), 1500);
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer ${classTheme.accentBg}`}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer shrink-0 ${classTheme.accentBg}`}
             >
               {copiedRef ? 'Copied' : 'Copy Code'}
             </button>
           </div>
         </div>
 
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 min-w-0">
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <KeyRound className="w-4 h-4" />
+            <KeyRound className="w-4 h-4 shrink-0" />
             <span>App PIN Lock</span>
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -858,14 +858,14 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
               ? '4-digit PIN lock is currently enabled for this device.'
               : 'Optional 4-digit privacy lock before opening study notes & profile.'}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap gap-2">
             <input
               type="password"
               maxLength={4}
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
               placeholder="4-digit PIN"
-              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
+              className="flex-1 min-w-[110px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
             />
             <button
               type="button"
@@ -875,7 +875,7 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
                   setPinInput('');
                 }
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer ${classTheme.accentBg}`}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer shrink-0 ${classTheme.accentBg}`}
             >
               Set PIN
             </button>
@@ -883,7 +883,7 @@ export const DirectUpiPremiumView: React.FC<DirectUpiPremiumViewProps> = ({
               <button
                 type="button"
                 onClick={() => onSetAppPin(null)}
-                className="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 cursor-pointer"
+                className="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 cursor-pointer shrink-0"
               >
                 Clear
               </button>

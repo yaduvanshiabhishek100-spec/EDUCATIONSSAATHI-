@@ -108,6 +108,9 @@ export interface BatchMaterialItem {
   resourceUrl?: string;
   isFreeDemo: boolean;
   createdAt: string;
+  classNum?: number;
+  stream?: AcademicStream;
+  chapterPackId?: string;
 }
 
 export interface PaidBatch {
@@ -152,6 +155,7 @@ export interface ChapterNote {
   classRange: [number, number];
   subject: string;
   board: BoardName | 'All Boards';
+  stream?: AcademicStream;
   chapterNumber: number;
   title: string;
   titleHi: string;
@@ -167,6 +171,7 @@ export interface ChapterNote {
   readMinutes: number;
   isPremium?: boolean;
   fullContent?: string;
+  fullContentHi?: string;
   estimatedPages?: number;
 }
 
@@ -176,6 +181,7 @@ export interface PyqPaper {
   board: BoardName;
   classNum: number;
   subject: string;
+  stream?: AcademicStream;
   title: string;
   titleHi?: string;
   marks: number;
@@ -196,11 +202,15 @@ export interface QaItem {
   classNum: number;
   subject: string;
   board: BoardName | 'All Boards';
+  stream?: AcademicStream;
   topic: string;
   title: string;
+  titleHi?: string;
   questions: {
     question: string;
+    questionHi?: string;
     answer: string;
+    answerHi?: string;
     marks?: number;
   }[];
   fullText?: string;
@@ -255,6 +265,10 @@ export interface McqQuestion {
   id: string;
   classNum: number;
   subject: string;
+  stream?: AcademicStream;
+  board?: BoardName | 'All Boards';
+  chapterPackId?: string;
+  isQuiz?: boolean;
   topic: string;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   question: string;

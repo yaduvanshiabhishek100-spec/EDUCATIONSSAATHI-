@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { getSubjectsForClass } from '../data/curriculum.ts';
+import { stripRawMarkdownSigns } from '../data/aiBrainKnowledge.ts';
 import { apiUrl } from '../lib/api.ts';
 import type { AcademicStream, BoardName, ChatMessage, ClassTheme, DoubtAutoQuery, FeatureControlConfig, LanguageMode } from '../types.ts';
 
@@ -25,6 +26,7 @@ interface DoubtSaathiViewProps {
   classTheme: ClassTheme;
   board: BoardName;
   stream?: AcademicStream;
+  lowDataMode?: boolean;
   onSaveBookmark: (title: string, content: string) => void;
   onEarnCoins: (amount: number) => void;
   featureControls?: FeatureControlConfig;
@@ -42,42 +44,25 @@ interface GeneratedMcq {
 }
 
 function renderInlineFormatted(text: string): React.ReactNode[] {
-  const cleaned = text.replace(/\*{3,}/g, '**').replace(/\/{3,}/g, '');
-  const tokens = cleaned.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
-  return tokens.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={idx} className="font-semibold">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700/70 font-mono text-xs"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return (
-        <em key={idx} className="italic">
-          {part.slice(1, -1)}
-        </em>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
+  const cleaned = stripRawMarkdownSigns(text);
+  // Highlight clean "Label:" prefix cleanly without needing raw markdown stars
+  const colonIdx = cleaned.indexOf(':');
+  if (colonIdx > 1 && colonIdx <= 42 && !/^https?$/i.test(cleaned.slice(0, colonIdx))) {
+    const label = cleaned.slice(0, colonIdx + 1);
+    const rest = cleaned.slice(colonIdx + 1);
+    return [
+      <strong key="lbl" className="font-bold">
+        {label}
+      </strong>,
+      <React.Fragment key="rest">{rest}</React.Fragment>,
+    ];
+  }
+  return [<React.Fragment key="plain">{cleaned}</React.Fragment>];
 }
 
 const FormattedChatText: React.FC<{ text: string }> = ({ text }) => {
-  const lines = text
-    .replace(/^[ \t]*([-*_]){3,}[ \t]*$/gm, '')
-    .replace(/\/{3,}/g, '')
-    .split('\n');
+  const cleanedFull = stripRawMarkdownSigns(text);
+  const lines = cleanedFull.split('\n');
 
   return (
     <div className="space-y-2 text-sm leading-relaxed">
@@ -85,16 +70,7 @@ const FormattedChatText: React.FC<{ text: string }> = ({ text }) => {
         const line = rawLine.trim();
         if (!line) return <div key={idx} className="h-1" />;
 
-        const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
-        if (headingMatch) {
-          return (
-            <h4 key={idx} className="text-sm font-bold pt-1">
-              {renderInlineFormatted(headingMatch[1])}
-            </h4>
-          );
-        }
-
-        const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+        const bulletMatch = line.match(/^[•]\s+(.+)$/);
         if (bulletMatch) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
@@ -114,6 +90,14 @@ const FormattedChatText: React.FC<{ text: string }> = ({ text }) => {
           );
         }
 
+        if (line.endsWith(':') && line.length < 85) {
+          return (
+            <h4 key={idx} className="text-sm font-bold pt-1">
+              {line}
+            </h4>
+          );
+        }
+
         return <p key={idx}>{renderInlineFormatted(line)}</p>;
       })}
     </div>
@@ -126,6 +110,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
   classTheme,
   board,
   stream = 'Science',
+  lowDataMode = false,
   onSaveBookmark,
   onEarnCoins,
   featureControls,
@@ -142,6 +127,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
   const subjects = getSubjectsForClass(classTheme.classNum, stream);
   const [mode, setMode] = useState<'doubt' | 'notes' | 'mcq' | 'study_plan'>('doubt');
   const [detailLevel, setDetailLevel] = useState<'fast' | 'long' | 'ultra'>('fast');
+  const [aiProvider, setAiProvider] = useState<'auto' | 'gemini' | 'openrouter'>('auto');
   const [questionCount, setQuestionCount] = useState<number>(Math.min(10, aiControls.maxMcqQuestions));
   const [subject, setSubject] = useState<string>(subjects[0] || 'Science');
   const [prompt, setPrompt] = useState('');
@@ -317,6 +303,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
             imageDataUrl: activeImage,
             detailLevel: activeDetail,
             questionCount,
+            aiProvider,
           }),
         });
         const data = (await resp.json()) as {
@@ -367,7 +354,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
           {
             id: assistantMsgId,
             role: 'assistant',
-            text: replyText,
+            text: stripRawMarkdownSigns(replyText),
             mode: effectiveMode,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
@@ -390,6 +377,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
           imageDataUrl: activeImage,
           detailLevel: activeDetail,
           questionCount,
+          aiProvider,
         }),
       });
 
@@ -453,13 +441,14 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
             }
             if (parsed.chunk) {
               assembled += parsed.chunk;
+              const liveClean = stripRawMarkdownSigns(assembled);
               setMessages((prev) =>
-                prev.map((m) => (m.id === assistantMsgId ? { ...m, text: assembled } : m))
+                prev.map((m) => (m.id === assistantMsgId ? { ...m, text: liveClean } : m))
               );
             }
             if (parsed.done) {
               if (parsed.provider) setProviderLabel(parsed.provider);
-              const finalText = parsed.finalText || assembled;
+              const finalText = stripRawMarkdownSigns(parsed.finalText || assembled);
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantMsgId
@@ -522,13 +511,13 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
   };
 
   const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(stripRawMarkdownSigns(text));
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1500);
   };
 
   const handleDownloadNotes = (text: string) => {
-    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([stripRawMarkdownSigns(text)], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -603,7 +592,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
           )}
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 bg-indigo-950 flex items-center justify-center">
-              {!emblemError ? (
+              {!emblemError && !lowDataMode ? (
                 <img
                   src="/src/assets/images/doubt_saathi_emblem_1795928661630.jpg"
                   alt="Doubt Saathi AI Emblem"
@@ -702,6 +691,33 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
                     {d.label}
                   </button>
                 ))}
+            </div>
+          </div>
+
+          {/* AI Engine Selector (Uses Google AI Studio Secrets for Gemini & OpenRouter) */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              AI Engine (Gemini + OpenRouter)
+            </label>
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+              {[
+                { id: 'auto', label: 'Auto (Both)' },
+                { id: 'gemini', label: 'Gemini AI' },
+                { id: 'openrouter', label: 'OpenRouter' },
+              ].map((eng) => (
+                <button
+                  key={eng.id}
+                  type="button"
+                  onClick={() => setAiProvider(eng.id as 'auto' | 'gemini' | 'openrouter')}
+                  className={`px-2 py-2 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                    aiProvider === eng.id
+                      ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {eng.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -922,7 +938,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onSaveBookmark(`Doubt Saathi · ${subject}`, msg.text)}
+                      onClick={() => onSaveBookmark(`Doubt Saathi · ${subject}`, stripRawMarkdownSigns(msg.text))}
                       className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer"
                     >
                       <Bookmark className="w-3.5 h-3.5" />
@@ -976,7 +992,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
             </div>
           )}
 
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap items-end gap-2">
             {aiControls.allowImageUpload && (
               <>
                 <input
@@ -1029,7 +1045,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
                   ? 'Enter topic name to generate board-level MCQs...'
                   : 'Type your question in English, Hindi, or Hinglish...'
               }
-              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 resize-none focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="flex-1 min-w-[140px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 resize-none focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
 
             <button

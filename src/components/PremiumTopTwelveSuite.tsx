@@ -1152,7 +1152,7 @@ export const PremiumTopTwelveSuite: React.FC<PremiumTopTwelveSuiteProps> = ({
               value={pinText}
               onChange={(e) => setPinText(e.target.value)}
               placeholder={isHi ? 'कठिन सूत्र या गलती यहाँ पिन करें...' : 'Pin a tough formula or common exam mistake...'}
-              className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             />
             <button
               type="submit"

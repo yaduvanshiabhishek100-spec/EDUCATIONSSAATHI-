@@ -2863,7 +2863,7 @@ Future<void> launchPrivateWhatsappSupport(String baseUrl, String ticketId) async
                     value={historySearch}
                     onChange={(e) => setHistorySearch(e.target.value)}
                     placeholder="Search name, Gmail, class, stream..."
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs min-w-[200px]"
+                    className="w-full sm:w-auto px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:min-w-[200px]"
                   />
                   <select
                     value={historyStatusFilter}
@@ -2977,7 +2977,7 @@ Future<void> launchPrivateWhatsappSupport(String baseUrl, String ticketId) async
                   value={studentSearch}
                   onChange={(e) => setStudentSearch(e.target.value)}
                   placeholder="Search student name, email, class..."
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs min-w-[230px]"
+                  className="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:min-w-[230px]"
                 />
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">

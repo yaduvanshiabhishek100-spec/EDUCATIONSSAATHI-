@@ -16,9 +16,11 @@ import {
   Moon,
   Palette,
   Pencil,
+  Search,
   Sparkles,
   Sun,
   UserCheck,
+  Wifi,
   X,
 } from 'lucide-react';
 import {
@@ -27,6 +29,7 @@ import {
   INITIAL_MCQS,
   INITIAL_NOTES,
   INITIAL_PYQS,
+  INITIAL_QAS,
   STREAMS,
   UI_COPY,
 } from './data/curriculum.ts';
@@ -41,13 +44,7 @@ import {
 } from './firebase.ts';
 import { apiUrl } from './lib/api.ts';
 import { AuthGateway } from './components/AuthGateway.tsx';
-import { HomeHub } from './components/HomeHub.tsx';
-import { DoubtSaathiView } from './components/DoubtSaathiView.tsx';
-import { LibraryView } from './components/LibraryView.tsx';
-import { PracticeToolsView } from './components/PracticeToolsView.tsx';
-import { AllFeaturesDirectoryView } from './components/AllFeaturesDirectoryView.tsx';
-import { DirectUpiPremiumView } from './components/DirectUpiPremiumView.tsx';
-import { AdminDashboardView } from './components/AdminDashboardView.tsx';
+import { HomeHub, type HubCategoryFilter, type LastLearningActivity } from './components/HomeHub.tsx';
 import { SupportModal } from './components/SupportModal.tsx';
 import { SocialLinksBar } from './components/SocialLinksBar.tsx';
 import type {
@@ -72,9 +69,35 @@ import type {
   UpiConfig,
 } from './types.ts';
 
+const DoubtSaathiView = React.lazy(() =>
+  import('./components/DoubtSaathiView.tsx').then((m) => ({ default: m.DoubtSaathiView }))
+);
+const LibraryView = React.lazy(() =>
+  import('./components/LibraryView.tsx').then((m) => ({ default: m.LibraryView }))
+);
+const PracticeToolsView = React.lazy(() =>
+  import('./components/PracticeToolsView.tsx').then((m) => ({ default: m.PracticeToolsView }))
+);
+const AllFeaturesDirectoryView = React.lazy(() =>
+  import('./components/AllFeaturesDirectoryView.tsx').then((m) => ({ default: m.AllFeaturesDirectoryView }))
+);
+const DirectUpiPremiumView = React.lazy(() =>
+  import('./components/DirectUpiPremiumView.tsx').then((m) => ({ default: m.DirectUpiPremiumView }))
+);
+const AdminDashboardView = React.lazy(() =>
+  import('./components/AdminDashboardView.tsx').then((m) => ({ default: m.AdminDashboardView }))
+);
+const FounderAboutPage = React.lazy(() =>
+  import('./components/FounderAboutPage.tsx').then((m) => ({ default: m.FounderAboutPage }))
+);
 const AdvancedLearningHub = React.lazy(() =>
   import('./components/AdvancedLearningHub.tsx').then((m) => ({ default: m.AdvancedLearningHub }))
 );
+
+const BOOTSTRAP_CACHE_KEY = 'saathi_bootstrap_cache_v1';
+const LAST_ACTIVITY_KEY = 'saathi_last_activity_v1';
+const LOW_DATA_KEY = 'saathi_low_data_mode';
+const PERSONALIZED_KEY = 'saathi_personalized_onboarded_v1';
 
 interface OfflineQuizQueueItem {
   studentId: string;
@@ -164,7 +187,29 @@ function getOrCreateBrowserSessionId(uid: string): { sessionId: string; isNewSes
   }
 }
 
+const FOUNDER_ABOUT_SEO = {
+  title: 'About the Founder — Abhishek Yadav | EDUCATIONSSAATHI',
+  description:
+    'Learn about Abhishek Yadav, founder of EDUCATIONSSAATHI / EDUPLAY PREMIUM, an educational platform for students from Class 1 to Class 12.',
+  canonical: 'https://educationssaathi.vercel.app/about-founder',
+};
+
+const HOME_SEO = {
+  title: 'EDUCATIONSSAATHI | EDUPLAY PREMIUM — Online Learning for Classes 1–12',
+  description:
+    'EDUCATIONSSAATHI / EDUPLAY PREMIUM is an educational platform founded by Abhishek Yadav to provide affordable and accessible online learning resources, study notes, quizzes, MCQs, formulas, and interactive tools for Class 1 to Class 12 students.',
+  canonical: 'https://educationssaathi.vercel.app/',
+};
+
+function isFounderAboutPathname(p: string): boolean {
+  const normalized = (p || '/').replace(/\/+$/, '') || '/';
+  return normalized === '/about-founder';
+}
+
 export default function App() {
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
   const [authReady, setAuthReady] = useState(false);
   const [studentSession, setStudentSession] = useState<{
     uid: string;
@@ -180,9 +225,30 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>('home');
   const [tabHistory, setTabHistory] = useState<NavTab[]>([]);
-  const [language, setLanguage] = useState<LanguageMode>('en');
+  const [language, setLanguage] = useState<LanguageMode>(() => {
+    try {
+      const saved = localStorage.getItem('saathi_language');
+      if (saved === 'en' || saved === 'hi' || saved === 'hinglish') return saved;
+    } catch {
+      // ignore
+    }
+    return 'en';
+  });
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [fontScale, setFontScale] = useState<'normal' | 'large'>('normal');
+  const [lowDataMode, setLowDataMode] = useState<boolean>(() => {
+    try {
+      const stored = localStorage.getItem(LOW_DATA_KEY);
+      if (stored === '1') return true;
+      if (stored === '0') return false;
+      const nav = navigator as unknown as {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      };
+      return Boolean(nav.connection?.saveData || /2g/i.test(nav.connection?.effectiveType || ''));
+    } catch {
+      return false;
+    }
+  });
   const [screenThemeId, setScreenThemeId] = useState<string>(() => {
     try {
       return localStorage.getItem('saathi_screen_theme') || 'ocean';
@@ -278,12 +344,68 @@ export default function App() {
 
   // Post-Google-Login Student Name Entry / Profile Confirmation
   const [showNameOnboarding, setShowNameOnboarding] = useState(false);
+  const [showPersonalizeModal, setShowPersonalizeModal] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PERSONALIZED_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
   const [studentNameDraft, setStudentNameDraft] = useState('');
   const [studentClassDraft, setStudentClassDraft] = useState(10);
   const [studentBoardDraft, setStudentBoardDraft] = useState<BoardName>('CBSE');
   const [studentStreamDraft, setStudentStreamDraft] = useState<AcademicStream>('Science');
   const [nameError, setNameError] = useState<string | null>(null);
   const [savingStudentName, setSavingStudentName] = useState(false);
+  const [searchFocusNonce, setSearchFocusNonce] = useState(0);
+  const [hubCategoryFilter, setHubCategoryFilter] = useState<HubCategoryFilter>('all');
+  const [lastActivity, setLastActivity] = useState<LastLearningActivity | null>(() => {
+    try {
+      const saved = localStorage.getItem(LAST_ACTIVITY_KEY);
+      return saved ? (JSON.parse(saved) as LastLearningActivity) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const recordLearningActivity = useCallback((act: Omit<LastLearningActivity, 'updatedAt'>) => {
+    const next: LastLearningActivity = { ...act, updatedAt: new Date().toISOString() };
+    setLastActivity(next);
+    try {
+      localStorage.setItem(LAST_ACTIVITY_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('saathi_language', language);
+    } catch {
+      // ignore
+    }
+  }, [language]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOW_DATA_KEY, lowDataMode ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [lowDataMode]);
+
+  // Global Cmd+K / Ctrl+K Smart Search shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setActiveTab('home');
+        setSearchFocusNonce((n) => n + 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -293,6 +415,42 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [darkMode]);
+
+  // Listen for browser back/forward navigation across / and /about-founder
+  useEffect(() => {
+    const onPopState = () => {
+      setPathname(window.location.pathname || '/');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Keep SEO title, meta description, canonical & OG/Twitter tags synced across routes
+  useEffect(() => {
+    const seo = isFounderAboutPathname(pathname) ? FOUNDER_ABOUT_SEO : HOME_SEO;
+    document.title = seo.title;
+    const setAttr = (selector: string, attr: string, val: string) => {
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute(attr, val);
+    };
+    setAttr('meta[name="description"]', 'content', seo.description);
+    setAttr('link[rel="canonical"]', 'href', seo.canonical);
+    setAttr('meta[property="og:url"]', 'content', seo.canonical);
+    setAttr('meta[property="og:title"]', 'content', seo.title);
+    setAttr('meta[property="og:description"]', 'content', seo.description);
+    setAttr('meta[name="twitter:title"]', 'content', seo.title);
+    setAttr('meta[name="twitter:description"]', 'content', seo.description);
+  }, [pathname]);
+
+  const navigateToPath = useCallback((targetPath: '/' | '/about-founder') => {
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+      setPathname(targetPath);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -415,6 +573,49 @@ export default function App() {
     [currentStudent.id]
   );
 
+  const applyBootstrapPayload = useCallback(
+    (boot: {
+      upiConfig: UpiConfig;
+      plans: SubscriptionPlan[];
+      banners: BannerItem[];
+      notifications: NotificationItem[];
+      featuredCoupons: Array<{ code: string; label: string; discountPercent: number }>;
+      customNotes: ChapterNote[];
+      customPyqs: PyqPaper[];
+      customMcqs: McqQuestion[];
+      customQas?: QaItem[];
+      batches?: PaidBatch[];
+      featureControls?: FeatureControlConfig;
+    }) => {
+      setUpiConfig(boot.upiConfig);
+      setPlans(boot.plans);
+      setBatches(boot.batches || []);
+      setBanners(boot.banners);
+      setNotifications(boot.notifications);
+      setFeaturedCoupons(boot.featuredCoupons);
+      setCustomNotes(boot.customNotes || []);
+      setCustomPyqs(boot.customPyqs || []);
+      setCustomMcqs(boot.customMcqs || []);
+      setCustomQas(boot.customQas || []);
+      if (boot.featureControls) {
+        setFeatureControls(boot.featureControls);
+      }
+    },
+    []
+  );
+
+  // Instant stale-while-revalidate hydration for slow village connections
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem(BOOTSTRAP_CACHE_KEY);
+      if (cached) {
+        applyBootstrapPayload(JSON.parse(cached));
+      }
+    } catch {
+      // ignore corrupted cache
+    }
+  }, [applyBootstrapPayload]);
+
   const fetchBootstrapAndStudent = useCallback(async () => {
     try {
       const [bootResp, stuResp] = await Promise.all([
@@ -435,18 +636,11 @@ export default function App() {
           batches?: PaidBatch[];
           featureControls?: FeatureControlConfig;
         };
-        setUpiConfig(boot.upiConfig);
-        setPlans(boot.plans);
-        setBatches(boot.batches || []);
-        setBanners(boot.banners);
-        setNotifications(boot.notifications);
-        setFeaturedCoupons(boot.featuredCoupons);
-        setCustomNotes(boot.customNotes || []);
-        setCustomPyqs(boot.customPyqs || []);
-        setCustomMcqs(boot.customMcqs || []);
-        setCustomQas(boot.customQas || []);
-        if (boot.featureControls) {
-          setFeatureControls(boot.featureControls);
+        applyBootstrapPayload(boot);
+        try {
+          localStorage.setItem(BOOTSTRAP_CACHE_KEY, JSON.stringify(boot));
+        } catch {
+          // ignore quota limit
         }
       }
       if (stuResp.ok) {
@@ -737,6 +931,12 @@ export default function App() {
           isLoginEvent: false,
         }),
       }).catch(() => {});
+      try {
+        localStorage.setItem(PERSONALIZED_KEY, '1');
+      } catch {
+        // ignore
+      }
+      setShowPersonalizeModal(false);
       setShowNameOnboarding(false);
     } finally {
       setSavingStudentName(false);
@@ -883,7 +1083,21 @@ export default function App() {
   const allNotes = [...customNotes, ...INITIAL_NOTES];
   const allPyqs = [...customPyqs, ...INITIAL_PYQS];
   const allMcqs = [...customMcqs, ...INITIAL_MCQS];
+  const allQas = [...customQas, ...INITIAL_QAS];
   const copy = UI_COPY[language];
+
+  if (isFounderAboutPathname(pathname)) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-xs font-bold">Loading...</div>}>
+        <FounderAboutPage
+          screenThemeId={screenThemeId}
+          darkMode={darkMode}
+          onToggleDark={() => setDarkMode((d) => !d)}
+          onNavigateHome={() => navigateToPath('/')}
+        />
+      </Suspense>
+    );
+  }
 
   if (!authReady) {
     return (
@@ -915,6 +1129,7 @@ export default function App() {
           setAdminSession(session);
           setActiveTab('admin');
         }}
+        onOpenFounderAbout={() => navigateToPath('/about-founder')}
       />
     );
   }
@@ -955,7 +1170,7 @@ export default function App() {
             <div>
               <h1 className="text-xl font-extrabold tracking-tight">Educations Saathi</h1>
               <p className="rainbow-text text-xs font-extrabold tracking-wide">
-                Developed by :- ABHISHEK KUMAR
+                DEVELOPED BY: ABHISHEK YADAV
               </p>
             </div>
             <p className="text-xs text-white/90 pt-1">
@@ -1053,6 +1268,32 @@ export default function App() {
               </div>
             )}
 
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Preferred Study Language
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'en', label: 'English' },
+                  { id: 'hi', label: 'हिन्दी' },
+                  { id: 'hinglish', label: 'Hinglish' },
+                ].map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => setLanguage(l.id as LanguageMode)}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                      language === l.id
+                        ? `bg-gradient-to-r ${screenTheme.accentGradient} text-white border-transparent`
+                        : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {nameError && (
               <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 rounded-xl">
                 {nameError}
@@ -1132,18 +1373,18 @@ export default function App() {
     >
       {/* Top Bar Contract: Strictly 3 zones separated by gap-8 */}
       <header className={`sticky top-0 z-40 border-b ${screenTheme.headerBg} backdrop-blur-md no-print`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-16 py-1.5 sm:py-0 flex items-center justify-between gap-2 sm:gap-8">
           {/* Zone 1: Brand Wordmark + Unboxed Developer Attribution Directly Underneath */}
           <button
             type="button"
             onClick={() => navigateToTab('home')}
-            className="text-left whitespace-nowrap shrink-0 cursor-pointer"
+            className="text-left min-w-0 sm:whitespace-nowrap sm:shrink-0 cursor-pointer"
           >
-            <span className="block text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-none">
+            <span className="block text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-none truncate">
               Educations Saathi
             </span>
-            <span className="block text-[10px] font-extrabold rainbow-text tracking-wide leading-tight mt-0.5">
-              Developed by :- ABHISHEK KUMAR
+            <span className="block text-[9.5px] sm:text-[10.5px] font-extrabold rainbow-text tracking-wide leading-tight mt-0.5">
+              DEVELOPED BY: ABHISHEK YADAV
             </span>
           </button>
 
@@ -1203,8 +1444,8 @@ export default function App() {
 
       {/* Workspace Control Toolbar (Back, Class 1-12, Board, Language, Accessibility, Theme, Notifications) */}
       <div className={`border-b ${screenTheme.toolbarBg} no-print`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
             {(activeTab !== 'home' || tabHistory.length > 0 || selectedNote !== null) && (
               <button
                 type="button"
@@ -1221,7 +1462,7 @@ export default function App() {
               aria-label="Select Class"
               value={currentStudent.classNum}
               onChange={(e) => updateCurrentStudent({ classNum: Number(e.target.value) })}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer"
+              className="max-w-full min-w-0 px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer"
             >
               {CLASS_THEMES.filter(
                 (ct) =>
@@ -1287,7 +1528,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full">
             {studentSession && (
               <button
                 type="button"
@@ -1300,7 +1541,7 @@ export default function App() {
                   setShowNameOnboarding(true);
                 }}
                 title="Edit your Student Name"
-                className="px-3 py-1.5 rounded-lg border border-yellow-400/70 bg-slate-900 dark:bg-slate-950 text-xs font-extrabold text-yellow-300 hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer max-w-[230px] shadow-sm"
+                className="px-3 py-1.5 rounded-lg border border-yellow-400/70 bg-slate-900 dark:bg-slate-950 text-xs font-extrabold text-yellow-300 hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer max-w-[175px] sm:max-w-[230px] shadow-sm"
               >
                 <Pencil className="w-3 h-3 shrink-0 text-yellow-300" />
                 <span className="truncate uppercase tracking-wide">
@@ -1378,6 +1619,35 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => {
+                setActiveTab('home');
+                setSearchFocusNonce((n) => n + 1);
+              }}
+              title="Smart Search (Ctrl+K / Cmd+K)"
+              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer inline-flex items-center gap-1"
+              aria-label="Smart Search"
+            >
+              <Search className="w-4 h-4" />
+              <span className="hidden lg:inline text-[11px] font-bold">Ctrl+K</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLowDataMode((m) => !m)}
+              title="Low-Data Fast Mode for slow rural internet"
+              className={`p-2 rounded-lg border text-xs font-bold cursor-pointer inline-flex items-center gap-1 ${
+                lowDataMode
+                  ? 'border-emerald-500 bg-emerald-600 text-white'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              aria-label="Toggle Low-Data Mode"
+            >
+              <Wifi className="w-4 h-4" />
+              <span className="hidden xl:inline">{lowDataMode ? 'Lite' : 'Data'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setDarkMode((d) => !d)}
               title="Toggle Dark / Light Mode"
               className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
@@ -1448,7 +1718,7 @@ export default function App() {
       )}
 
       {/* Main Content Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
         {activeTab === 'home' && (
           <HomeHub
             language={language}
@@ -1466,82 +1736,166 @@ export default function App() {
               })
             }
             banners={banners}
-            onNavigate={navigateToTab}
+            onNavigate={(tab) => {
+              recordLearningActivity({
+                title: tab === 'ai' ? 'Doubt Saathi AI Solver' : tab === 'library' ? 'Chapter Notes Vault' : 'Interactive Study Workspace',
+                subtitle: `${classTheme.label} · ${currentStudent.board}`,
+                targetTab: tab,
+              });
+              navigateToTab(tab);
+            }}
             onOpenNote={(note) => {
               setSelectedNote(note);
+              recordLearningActivity({
+                title: language === 'hi' ? note.titleHi : note.title,
+                subtitle: `${note.subject} · Ch. ${note.chapterNumber} · ${note.readMinutes} min`,
+                targetTab: 'library',
+                noteId: note.id,
+              });
               navigateToTab('library');
             }}
-            onOpenTool={(tool) => setPracticeTool(tool)}
+            onOpenTool={(tool, dl) => {
+              setPracticeTool(tool);
+              if (dl) {
+                setFeatureDeepLink({ ...dl, nonce: Date.now() });
+              }
+              recordLearningActivity({
+                title: `Practice Tool: ${tool.replace(/_/g, ' ').toUpperCase()}`,
+                subtitle: `${classTheme.label} · ${currentStudent.board}`,
+                targetTab: 'practice',
+                toolId: tool,
+              });
+            }}
             onOpenSupport={() => setShowSupportModal(true)}
+            onAskDoubt={(q) => {
+              setDoubtAutoQuery({ ...q, nonce: Date.now() });
+              recordLearningActivity({
+                title: `Doubt AI: ${q.prompt.slice(0, 40)}`,
+                subtitle: `${classTheme.label} · ${currentStudent.board}`,
+                targetTab: 'ai',
+              });
+              navigateToTab('ai');
+            }}
+            onEarnCoins={handleEarnCoins}
+            lastActivity={lastActivity}
+            onOpenPersonalize={() => setShowPersonalizeModal(true)}
+            lowDataMode={lowDataMode}
+            onToggleLowData={() => setLowDataMode((m) => !m)}
+            searchFocusNonce={searchFocusNonce}
+            categoryFilter={hubCategoryFilter}
+            onChangeCategoryFilter={setHubCategoryFilter}
             featureControls={featureControls}
           />
         )}
 
         {activeTab === 'ai' && (
-          <DoubtSaathiView
-            language={language}
-            onChangeLanguage={setLanguage}
-            classTheme={classTheme}
-            board={currentStudent.board}
-            stream={currentStudent.stream || 'Science'}
-            onSaveBookmark={handleSaveBookmark}
-            onEarnCoins={handleEarnCoins}
-            featureControls={featureControls}
-            isPremium={currentStudent.isPremium}
-            onGoPremium={() => navigateToTab('premium')}
-            onBack={handleGoBack}
-            autoQuery={doubtAutoQuery}
-          />
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
+                Loading Doubt Saathi AI...
+              </div>
+            }
+          >
+            <DoubtSaathiView
+              language={language}
+              onChangeLanguage={setLanguage}
+              classTheme={classTheme}
+              board={currentStudent.board}
+              stream={currentStudent.stream || 'Science'}
+              lowDataMode={lowDataMode}
+              onSaveBookmark={handleSaveBookmark}
+              onEarnCoins={handleEarnCoins}
+              featureControls={featureControls}
+              isPremium={currentStudent.isPremium}
+              onGoPremium={() => navigateToTab('premium')}
+              onBack={handleGoBack}
+              autoQuery={doubtAutoQuery}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'library' && (
-          <LibraryView
-            language={language}
-            onChangeLanguage={setLanguage}
-            classTheme={classTheme}
-            board={currentStudent.board}
-            student={currentStudent}
-            notes={allNotes}
-            pyqs={allPyqs}
-            qaItems={customQas}
-            featureControls={featureControls}
-            selectedNote={selectedNote}
-            onSelectNote={setSelectedNote}
-            completedChapterIds={completedChapterIds}
-            onToggleChapterComplete={handleToggleChapterComplete}
-            offlineNoteIds={offlineNoteIds}
-            onToggleOfflineNote={handleToggleOfflineNote}
-            bookmarks={bookmarks}
-            onSaveBookmark={handleSaveBookmark}
-            onGoPremium={() => navigateToTab('premium')}
-            onBack={handleGoBack}
-            deepLink={featureDeepLink}
-          />
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
+                Loading Study Library...
+              </div>
+            }
+          >
+            <LibraryView
+              language={language}
+              onChangeLanguage={setLanguage}
+              classTheme={classTheme}
+              board={currentStudent.board}
+              student={currentStudent}
+              notes={allNotes}
+              pyqs={allPyqs}
+              qaItems={allQas}
+              featureControls={featureControls}
+              selectedNote={selectedNote}
+              onSelectNote={(n) => {
+                setSelectedNote(n);
+                if (n) {
+                  recordLearningActivity({
+                    title: language === 'hi' ? n.titleHi : n.title,
+                    subtitle: `${n.subject} · Ch. ${n.chapterNumber}`,
+                    targetTab: 'library',
+                    noteId: n.id,
+                  });
+                }
+              }}
+              completedChapterIds={completedChapterIds}
+              onToggleChapterComplete={handleToggleChapterComplete}
+              offlineNoteIds={offlineNoteIds}
+              onToggleOfflineNote={handleToggleOfflineNote}
+              bookmarks={bookmarks}
+              onSaveBookmark={handleSaveBookmark}
+              onGoPremium={() => navigateToTab('premium')}
+              onBack={handleGoBack}
+              deepLink={featureDeepLink}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'practice' && (
-          <PracticeToolsView
-            language={language}
-            onChangeLanguage={setLanguage}
-            classTheme={classTheme}
-            student={currentStudent}
-            mcqs={allMcqs}
-            activeTool={practiceTool}
-            onChangeTool={setPracticeTool}
-            onNavigateTab={navigateToTab}
-            onEarnCoins={handleEarnCoins}
-            featureControls={featureControls}
-            onGoPremium={() => navigateToTab('premium')}
-            onBack={handleGoBack}
-            deepLink={featureDeepLink}
-          />
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
+                Loading Practice &amp; Interactive Labs...
+              </div>
+            }
+          >
+            <PracticeToolsView
+              language={language}
+              onChangeLanguage={setLanguage}
+              classTheme={classTheme}
+              student={currentStudent}
+              mcqs={allMcqs}
+              activeTool={practiceTool}
+              onChangeTool={(tool) => {
+                setPracticeTool(tool);
+                recordLearningActivity({
+                  title: `Practice Tool: ${tool.replace(/_/g, ' ').toUpperCase()}`,
+                  subtitle: `${classTheme.label} · ${currentStudent.board}`,
+                  targetTab: 'practice',
+                  toolId: tool,
+                });
+              }}
+              onNavigateTab={navigateToTab}
+              onEarnCoins={handleEarnCoins}
+              featureControls={featureControls}
+              onGoPremium={() => navigateToTab('premium')}
+              onBack={handleGoBack}
+              deepLink={featureDeepLink}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'advanced' && (
           <Suspense
             fallback={
               <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
-                Loading 30 Advanced AI & Exam Suite...
+                Loading 30 Advanced AI &amp; Exam Suite...
               </div>
             }
           >
@@ -1571,44 +1925,52 @@ export default function App() {
         )}
 
         {activeTab === 'features' && (
-          <AllFeaturesDirectoryView
-            language={language}
-            classTheme={classTheme}
-            student={currentStudent}
-            customNotes={customNotes}
-            customPyqs={customPyqs}
-            customQas={customQas}
-            allNotes={allNotes}
-            batches={batches}
-            onBack={handleGoBack}
-            onNavigateTab={navigateToTab}
-            onOpenTool={(tool, dl) => {
-              setPracticeTool(tool);
-              if (dl) {
-                setFeatureDeepLink({ ...dl, nonce: Date.now() });
-              }
-              navigateToTab('practice');
-            }}
-            onOpenNote={(note) => {
-              setSelectedNote(note);
-              navigateToTab('library');
-            }}
-            onOpenLibrary={(libTab) => {
-              setSelectedNote(null);
-              setFeatureDeepLink({ libraryTab: libTab, nonce: Date.now() });
-              navigateToTab('library');
-            }}
-            onAskDoubt={(q) => {
-              setDoubtAutoQuery({ ...q, nonce: Date.now() });
-              navigateToTab('ai');
-            }}
-            onSwitchTheme={(themeId) => setScreenThemeId(themeId)}
-            onToggleDark={() => setDarkMode((d) => !d)}
-            onSelectClass={(cls) => updateCurrentStudent({ classNum: cls })}
-            onSelectBoard={(brd) => updateCurrentStudent({ board: brd })}
-            onChangeLanguage={(lng) => setLanguage(lng)}
-            onOpenSupport={() => setShowSupportModal(true)}
-          />
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
+                Loading 1,200+ Features Directory...
+              </div>
+            }
+          >
+            <AllFeaturesDirectoryView
+              language={language}
+              classTheme={classTheme}
+              student={currentStudent}
+              customNotes={customNotes}
+              customPyqs={customPyqs}
+              customQas={customQas}
+              allNotes={allNotes}
+              batches={batches}
+              onBack={handleGoBack}
+              onNavigateTab={navigateToTab}
+              onOpenTool={(tool, dl) => {
+                setPracticeTool(tool);
+                if (dl) {
+                  setFeatureDeepLink({ ...dl, nonce: Date.now() });
+                }
+                navigateToTab('practice');
+              }}
+              onOpenNote={(note) => {
+                setSelectedNote(note);
+                navigateToTab('library');
+              }}
+              onOpenLibrary={(libTab) => {
+                setSelectedNote(null);
+                setFeatureDeepLink({ libraryTab: libTab, nonce: Date.now() });
+                navigateToTab('library');
+              }}
+              onAskDoubt={(q) => {
+                setDoubtAutoQuery({ ...q, nonce: Date.now() });
+                navigateToTab('ai');
+              }}
+              onSwitchTheme={(themeId) => setScreenThemeId(themeId)}
+              onToggleDark={() => setDarkMode((d) => !d)}
+              onSelectClass={(cls) => updateCurrentStudent({ classNum: cls })}
+              onSelectBoard={(brd) => updateCurrentStudent({ board: brd })}
+              onChangeLanguage={(lng) => setLanguage(lng)}
+              onOpenSupport={() => setShowSupportModal(true)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'premium' && (
@@ -1630,49 +1992,65 @@ export default function App() {
               </button>
             </div>
           ) : (
-            <DirectUpiPremiumView
-              language={language}
-              classTheme={classTheme}
-              upiConfig={upiConfig}
-              plans={plans}
-              batches={batches}
-              showPaidBatches={featureControls.modules.paidBatches !== 'disabled'}
-              featuredCoupons={featuredCoupons}
-              student={currentStudent}
-              profiles={profiles}
-              onSwitchProfile={(id) => setActiveProfileId(id)}
-              onAddProfile={handleAddProfile}
-              payments={payments}
-              onPaymentSubmitted={() => void fetchBootstrapAndStudent()}
-              appPin={appPin}
-              onSetAppPin={handleSetAppPin}
-              onOpenSupport={() => setShowSupportModal(true)}
-              onBack={handleGoBack}
-            />
+            <Suspense
+              fallback={
+                <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
+                  Loading Direct UPI Pro &amp; Topper Batches...
+                </div>
+              }
+            >
+              <DirectUpiPremiumView
+                language={language}
+                classTheme={classTheme}
+                upiConfig={upiConfig}
+                plans={plans}
+                batches={batches}
+                showPaidBatches={featureControls.modules.paidBatches !== 'disabled'}
+                featuredCoupons={featuredCoupons}
+                student={currentStudent}
+                profiles={profiles}
+                onSwitchProfile={(id) => setActiveProfileId(id)}
+                onAddProfile={handleAddProfile}
+                payments={payments}
+                onPaymentSubmitted={() => void fetchBootstrapAndStudent()}
+                appPin={appPin}
+                onSetAppPin={handleSetAppPin}
+                onOpenSupport={() => setShowSupportModal(true)}
+                onBack={handleGoBack}
+              />
+            </Suspense>
           )
         )}
 
         {activeTab === 'admin' && (
-          <AdminDashboardView
-            classTheme={classTheme}
-            onDataUpdated={() => void fetchBootstrapAndStudent()}
-            externalSession={adminSession}
-            onSessionChange={(next) => {
-              setAdminSession(next);
-              if (!next && !studentSession) {
-                setActiveTab('home');
-              }
-            }}
-            onBack={handleGoBack}
-          />
+          <Suspense
+            fallback={
+              <div className="p-8 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-semibold text-slate-500">
+                Loading Admin Console...
+              </div>
+            }
+          >
+            <AdminDashboardView
+              classTheme={classTheme}
+              onDataUpdated={() => void fetchBootstrapAndStudent()}
+              externalSession={adminSession}
+              onSessionChange={(next) => {
+                setAdminSession(next);
+                if (!next && !studentSession) {
+                  setActiveTab('home');
+                }
+              }}
+              onBack={handleGoBack}
+            />
+          </Suspense>
         )}
       </main>
 
       {/* Clean Editorial Footer */}
-      <footer className="max-w-7xl mx-auto px-4 sm:px-6 py-8 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs text-slate-500 dark:text-slate-400 no-print">
+      <footer className="max-w-7xl mx-auto px-3 sm:px-6 py-8 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs text-slate-500 dark:text-slate-400 no-print">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© {new Date().getFullYear()} Educations Saathi · Class 1–12 Bilingual Study Platform (Science · Commerce · Arts)</p>
-          <div className="flex flex-wrap items-center gap-5">
+          <p className="text-center sm:text-left">© {new Date().getFullYear()} Educations Saathi · Class 1–12 Bilingual Study Platform (Science · Commerce · Arts)</p>
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
             {featureControls.modules.whatsappSupport !== 'disabled' && (
               <button type="button" onClick={() => setShowSupportModal(true)} className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
                 WhatsApp Support
@@ -1682,10 +2060,10 @@ export default function App() {
               About Us
             </button>
             <button type="button" onClick={() => setInfoModal('privacy')} className="hover:underline cursor-pointer">
-              Privacy & Terms
+              Privacy &amp; Terms
             </button>
             <button type="button" onClick={() => setInfoModal('feedback')} className="hover:underline cursor-pointer">
-              Help & Feedback
+              Help &amp; Feedback
             </button>
             <button type="button" onClick={() => navigateToTab('admin')} className="hover:underline cursor-pointer">
               Admin Console
@@ -1696,17 +2074,18 @@ export default function App() {
           <span className="font-semibold text-slate-600 dark:text-slate-300">Official Channels:</span>
           <SocialLinksBar variant="compact" />
         </div>
-        <details className="pt-2 border-t border-slate-100 dark:border-slate-800/70">
-          <summary className="cursor-pointer font-semibold text-slate-600 dark:text-slate-300 hover:underline">
-            Founder / Developer Profile & Official Contact (Abhishek Yadav)
-          </summary>
-          <div className="mt-2 space-y-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-            <p><strong>Founder Name:</strong> ABHISHEK YADAV · <strong>Project:</strong> EDUCATIONSSAATHI / EDUPLAY PREMIUM</p>
-            <p><strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.</p>
-            <p><strong>Founder's Vision:</strong> To make quality education accessible to every student, regardless of their location or financial background.</p>
-            <p><strong>Contact Information:</strong> Deoghar, Jharkhand, India · Official Email: education@gmail.com · Websites: https://educationssaathi.ai.studio/ &amp; https://educationssaathi.vercel.app/</p>
-          </div>
-        </details>
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/70 flex items-center justify-between">
+          <a
+            href="/about-founder"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToPath('/about-founder');
+            }}
+            className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
+          >
+            About
+          </a>
+        </div>
       </footer>
 
       <SupportModal
@@ -1721,13 +2100,13 @@ export default function App() {
       {infoModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
           <div className="w-full max-w-md p-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {infoModal === 'about' && 'About Educations Saathi / EduPlay Premium'}
                 {infoModal === 'privacy' && 'Privacy Policy & Terms'}
                 {infoModal === 'feedback' && '24/7 Student Help & Feedback'}
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => { setInfoModal(null); setFeedbackSent(false); }}
@@ -1742,15 +2121,23 @@ export default function App() {
               </div>
             </div>
             {infoModal === 'about' && (
-              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 <p>
-                  <strong>EduPlay Premium / Educations Saathi</strong> empowers students across Class 1 to 12 in English, Hindi, and Hinglish across CBSE, Bihar Board, Jharkhand Board (JAC), ICSE, UP, MP, Rajasthan & Maharashtra Boards with Doubt Saathi AI, 30 Advanced Learning Features, Class 1–12 A–Z Formula Vault, Notes, 10-Year PYQs & direct UPI access.
+                  <strong>EDUCATIONSSAATHI / EDUPLAY PREMIUM</strong> empowers students across Class 1 to 12 in English, Hindi, and Hinglish across CBSE, Bihar Board, Jharkhand Board (JAC), ICSE, UP, MP, Rajasthan &amp; Maharashtra Boards with Doubt Saathi AI, 30 Advanced Learning Features, Class 1–12 A–Z Formula Vault, Notes, 10-Year PYQs &amp; direct UPI access.
                 </p>
-                <p><strong>Founder / Developer:</strong> ABHISHEK YADAV</p>
-                <p><strong>Educational Qualification:</strong> Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.</p>
-                <p><strong>Vision:</strong> To make quality education accessible to every student, regardless of their location or financial background.</p>
-                <p><strong>Contact:</strong> Deoghar, Jharkhand, India · Official Email: education@gmail.com</p>
-                <p><strong>Websites:</strong> https://educationssaathi.ai.studio/ &amp; https://educationssaathi.vercel.app/</p>
+                <p>
+                  <a
+                    href="/about-founder"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setInfoModal(null);
+                      navigateToPath('/about-founder');
+                    }}
+                    className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  >
+                    Read About the Founder (Abhishek Yadav) →
+                  </a>
+                </p>
               </div>
             )}
             {infoModal === 'privacy' && (
@@ -1794,45 +2181,217 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Bottom Tab Bar (Thumb-Zone Ergonomics, <= 15% Sticky Height) */}
+      {/* First-Visit 3-Step Personalized Onboarding Popup (Class · Board · Language) */}
+      {showPersonalizeModal && !showNameOnboarding && !adminSession && (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+            <div className={`p-5 bg-gradient-to-r ${classTheme.heroGradient} text-white flex items-center justify-between`}>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-white/90">
+                  Personalized Study Setup (3 Steps)
+                </p>
+                <h2 className="text-lg font-extrabold">
+                  अपनी कक्षा, बोर्ड और भाषा चुनें
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(PERSONALIZED_KEY, '1');
+                  } catch {
+                    // ignore
+                  }
+                  setShowPersonalizeModal(false);
+                }}
+                aria-label="Close personalization"
+                className="p-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  1. Select Your Class (1–12)
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {CLASS_THEMES.map((ct) => (
+                    <button
+                      key={ct.classNum}
+                      type="button"
+                      onClick={() => updateCurrentStudent({ classNum: ct.classNum })}
+                      className={`py-2 rounded-xl text-xs font-bold cursor-pointer border transition-colors ${
+                        currentStudent.classNum === ct.classNum
+                          ? `${ct.accentBg} text-white border-transparent shadow-sm`
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      Class {ct.classNum}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {currentStudent.classNum >= 11 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Stream (Class 11–12)
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['Science', 'Commerce', 'Arts'] as AcademicStream[]).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => updateCurrentStudent({ stream: st })}
+                        className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                          (currentStudent.stream || 'Science') === st
+                            ? `${classTheme.accentBg} text-white border-transparent`
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  2. Select Education Board
+                </label>
+                <select
+                  value={currentStudent.board}
+                  onChange={(e) => updateCurrentStudent({ board: e.target.value as BoardName })}
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-slate-100"
+                >
+                  {BOARDS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  3. Study Medium / Language
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'en', label: 'English' },
+                    { id: 'hi', label: 'हिन्दी' },
+                    { id: 'hinglish', label: 'Hinglish' },
+                  ].map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => setLanguage(l.id as LanguageMode)}
+                      className={`min-h-[40px] py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                        language === l.id
+                          ? `${classTheme.accentBg} text-white border-transparent shadow-sm`
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(PERSONALIZED_KEY, '1');
+                  } catch {
+                    // ignore
+                  }
+                  setShowPersonalizeModal(false);
+                }}
+                className={`w-full min-h-[46px] px-5 py-3 rounded-2xl text-sm font-bold text-white ${classTheme.accentBg} shadow-md inline-flex items-center justify-center gap-2 cursor-pointer`}
+              >
+                <span>Start {classTheme.label} ({currentStudent.board}) Dashboard</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Tab Bar: Home, Doubt AI, Library, Practice, All Features (1,168+), Pro */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around no-print">
         {[
-          { id: 'home', label: 'Home', icon: Home, hidden: false },
-          { id: 'ai', label: 'Doubt AI', icon: Sparkles, hidden: featureControls.modules.doubtAi === 'disabled' },
+          {
+            id: 'home',
+            label: 'Home',
+            icon: Home,
+            active: activeTab === 'home',
+            hidden: false,
+            onClick: () => navigateToTab('home'),
+          },
+          {
+            id: 'ai',
+            label: 'Doubt AI',
+            icon: Sparkles,
+            active: activeTab === 'ai' || activeTab === 'advanced',
+            hidden: featureControls.modules.doubtAi === 'disabled',
+            onClick: () => navigateToTab('ai'),
+          },
           {
             id: 'library',
             label: 'Library',
             icon: BookOpen,
+            active: activeTab === 'library',
             hidden:
               featureControls.modules.notesLibrary === 'disabled' &&
               featureControls.modules.pyqPapers === 'disabled' &&
               featureControls.modules.qaBank === 'disabled',
+            onClick: () => navigateToTab('library'),
           },
-          { id: 'practice', label: 'Quiz', icon: ClipboardCheck, hidden: false },
           {
-            id: 'advanced',
-            label: '30 AI',
-            icon: GraduationCap,
-            hidden: featureControls.modules.advancedAiSuite === 'disabled',
+            id: 'practice',
+            label: 'Practice',
+            icon: ClipboardCheck,
+            active: activeTab === 'practice',
+            hidden: false,
+            onClick: () => navigateToTab('practice'),
           },
-          { id: 'features', label: 'Features', icon: Layers, hidden: false },
-          { id: 'premium', label: 'UPI Pro', icon: Crown, hidden: featureControls.modules.directUpiPremium === 'disabled' },
+          {
+            id: 'features',
+            label: 'Features',
+            icon: Layers,
+            active: activeTab === 'features',
+            hidden: false,
+            onClick: () => navigateToTab('features'),
+          },
+          {
+            id: 'premium',
+            label: 'Pro',
+            icon: Crown,
+            active: activeTab === 'premium',
+            hidden: featureControls.modules.directUpiPremium === 'disabled',
+            onClick: () => navigateToTab('premium'),
+          },
         ]
           .filter((tab) => !tab.hidden)
           .map((tab) => {
             const Icon = tab.icon;
-            const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => navigateToTab(tab.id as NavTab)}
-                className={`min-h-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                  active ? classTheme.accentText : 'text-slate-500 dark:text-slate-400'
+                onClick={tab.onClick}
+                className={`min-h-[44px] flex-1 min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                  tab.active ? classTheme.accentText : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-semibold tracking-tight">{tab.label}</span>
+                <Icon className="w-[18px] h-[18px] shrink-0" />
+                <span className="text-[9.5px] font-bold tracking-tight truncate max-w-full">
+                  {tab.label}
+                </span>
               </button>
             );
           })}

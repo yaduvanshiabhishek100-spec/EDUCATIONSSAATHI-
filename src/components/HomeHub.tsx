@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -9,17 +9,23 @@ import {
   CheckCircle2,
   Clock,
   Code2,
+  Compass,
   FileText,
   FlaskConical,
   Globe2,
   GraduationCap,
   HelpCircle,
   MessageCircle,
+  Play,
+  Search,
   Shapes,
+  SlidersHorizontal,
   Sparkles,
   Target,
   Timer,
   TrendingUp,
+  Wifi,
+  X,
 } from 'lucide-react';
 import {
   CAREER_GUIDES,
@@ -28,7 +34,10 @@ import {
   DAILY_QUOTES,
   UI_COPY,
 } from '../data/curriculum.ts';
+import { AI_BRAIN_PACKS } from '../data/aiBrainKnowledge.ts';
 import { getSubjectPalette, TOTAL_FEATURE_COUNT } from '../data/featureCatalog.ts';
+import type { DirectoryFeatureItem } from '../data/allFeaturesRegistry.ts';
+import { AiBrainSection } from './AiBrainSection.tsx';
 import { SocialLinksBar } from './SocialLinksBar.tsx';
 import type {
   AcademicStream,
@@ -38,11 +47,23 @@ import type {
   ClassTheme,
   FeatureControlConfig,
   FeatureControlMode,
+  FeatureDeepLink,
   LanguageMode,
   NavTab,
   PracticeToolId,
   StudentAccount,
 } from '../types.ts';
+
+export type HubCategoryFilter = 'all' | 'learn' | 'practice' | 'ai' | 'focus';
+
+export interface LastLearningActivity {
+  title: string;
+  subtitle: string;
+  targetTab: NavTab;
+  noteId?: string;
+  toolId?: PracticeToolId;
+  updatedAt: string;
+}
 
 interface HomeHubProps {
   language: LanguageMode;
@@ -57,8 +78,21 @@ interface HomeHubProps {
   banners: BannerItem[];
   onNavigate: (tab: NavTab) => void;
   onOpenNote: (note: ChapterNote) => void;
-  onOpenTool: (tool: PracticeToolId) => void;
+  onOpenTool: (tool: PracticeToolId, deepLink?: Omit<FeatureDeepLink, 'nonce'>) => void;
   onOpenSupport: () => void;
+  onAskDoubt?: (q: {
+    prompt: string;
+    mode?: 'doubt' | 'notes' | 'mcq' | 'study_plan';
+    detailLevel?: 'fast' | 'long' | 'ultra';
+  }) => void;
+  onEarnCoins?: (amount: number) => void;
+  lastActivity?: LastLearningActivity | null;
+  onOpenPersonalize?: () => void;
+  lowDataMode?: boolean;
+  onToggleLowData?: () => void;
+  searchFocusNonce?: number;
+  categoryFilter?: HubCategoryFilter;
+  onChangeCategoryFilter?: (cat: HubCategoryFilter) => void;
   featureControls?: FeatureControlConfig;
 }
 
@@ -77,6 +111,15 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   onOpenNote,
   onOpenTool,
   onOpenSupport,
+  onAskDoubt,
+  onEarnCoins,
+  lastActivity,
+  onOpenPersonalize,
+  lowDataMode = false,
+  onToggleLowData,
+  searchFocusNonce,
+  categoryFilter,
+  onChangeCategoryFilter,
   featureControls,
 }) => {
   const mods = featureControls?.modules;
@@ -87,8 +130,39 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const minClass = plat?.minClass ?? 1;
   const maxClass = plat?.maxClass ?? 12;
   const copy = UI_COPY[language];
+  const isHi = language === 'hi';
   const [heroImgError, setHeroImgError] = useState(false);
   const [showParentView, setShowParentView] = useState(false);
+  const [showAllClassesStrip, setShowAllClassesStrip] = useState(true);
+  const [localCategory, setLocalCategory] = useState<HubCategoryFilter>('all');
+  const activeCategory = categoryFilter ?? localCategory;
+  const setCategory = (cat: HubCategoryFilter) => {
+    setLocalCategory(cat);
+    onChangeCategoryFilter?.(cat);
+  };
+
+  // Smart Cmd+K Search state (lazily loads 1,146+ directory features on demand)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [registryFeatures, setRegistryFeatures] = useState<DirectoryFeatureItem[] | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const ensureRegistryLoaded = () => {
+    if (registryFeatures) return;
+    void import('../data/allFeaturesRegistry.ts')
+      .then((m) => setRegistryFeatures(m.ALL_FEATURES_LIST))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (searchFocusNonce) {
+      ensureRegistryLoaded();
+      setSearchFocused(true);
+      searchInputRef.current?.focus();
+      searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchFocusNonce]);
 
   const classNotes = notes.filter(
     (n) => classTheme.classNum >= n.classRange[0] && classTheme.classNum <= n.classRange[1]
@@ -101,8 +175,92 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const quoteIndex = new Date().getDate() % DAILY_QUOTES.length;
   const dailyQuote = DAILY_QUOTES[quoteIndex];
 
+  const smartSearchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+
+    const hits: Array<{
+      id: string;
+      title: string;
+      subtitle: string;
+      tag: string;
+      run: () => void;
+    }> = [];
+
+    // 1. Class Notes match
+    for (const note of notes) {
+      const hay = `${note.title} ${note.titleHi} ${note.subject} ${note.summary}`.toLowerCase();
+      if (hay.includes(q)) {
+        hits.push({
+          id: `note-${note.id}`,
+          title: isHi ? note.titleHi : note.title,
+          subtitle: `Class ${note.classRange[0]}–${note.classRange[1]} · ${note.subject} Notes`,
+          tag: 'Notes',
+          run: () => onOpenNote(note),
+        });
+        if (hits.length >= 4) break;
+      }
+    }
+
+    // 2. AI Brain Instant Formula & Diagram packs
+    for (const pack of AI_BRAIN_PACKS) {
+      const hay = `${pack.titleEn} ${pack.titleHi} ${pack.subject} ${pack.keywords.join(' ')}`.toLowerCase();
+      if (hay.includes(q)) {
+        hits.push({
+          id: `brain-${pack.id}`,
+          title: isHi ? pack.titleHi : pack.titleEn,
+          subtitle: `${pack.classTag} · ${pack.subject} · Complete Formulas & Scratch Sketch`,
+          tag: 'AI Brain',
+          run: () => {
+            document.getElementById('ai-brain-section')?.scrollIntoView({ behavior: 'smooth' });
+          },
+        });
+      }
+    }
+
+    // 3. All 1,146+ Named Features
+    if (registryFeatures) {
+      for (const feat of registryFeatures) {
+        const hay = `${feat.title} ${feat.subtitle} ${feat.category} ${feat.badge}`.toLowerCase();
+        if (hay.includes(q)) {
+          hits.push({
+            id: `feat-${feat.id}`,
+            title: feat.title,
+            subtitle: `${feat.category} · ${feat.subtitle}`,
+            tag: `#${feat.num}`,
+            run: () => {
+              const act = feat.action;
+              if (act.type === 'tool') {
+                onOpenTool(act.tool, act.deepLink);
+                onNavigate('practice');
+              } else if (act.type === 'note') {
+                const found = notes.find((n) => n.id === act.noteId);
+                if (found) onOpenNote(found);
+                else onNavigate('library');
+              } else if (act.type === 'library') {
+                onNavigate('library');
+              } else if (act.type === 'nav') {
+                onNavigate(act.tab);
+              } else if (act.type === 'ask_doubt' && onAskDoubt) {
+                onAskDoubt({ prompt: act.prompt, mode: act.mode, detailLevel: act.detailLevel });
+              } else if (act.type === 'support') {
+                onOpenSupport();
+              } else {
+                onNavigate('features');
+              }
+            },
+          });
+          if (hits.length >= 12) break;
+        }
+      }
+    }
+
+    return hits.slice(0, 12);
+  }, [searchQuery, notes, registryFeatures, isHi, onOpenNote, onOpenTool, onNavigate, onAskDoubt, onOpenSupport]);
+
   const launchpadItems: Array<{
     moduleKey: keyof FeatureControlConfig['modules'];
+    hubCategory: Exclude<HubCategoryFilter, 'all'>;
     title: string;
     desc: string;
     icon: typeof HelpCircle;
@@ -114,8 +272,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   }> = [
     {
       moduleKey: 'doubtAi',
+      hubCategory: 'ai',
       title: 'Doubt Saathi AI',
-      desc: 'Type, speak, or snap a photo for step-by-step Hindi/English answers.',
+      desc: 'Type, speak, or snap a photo for step-by-step Hindi/English answers in 1–2s.',
       icon: HelpCircle,
       action: () => onNavigate('ai'),
       meta: 'Instant Solver · Notes · MCQ Maker',
@@ -125,6 +284,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'advancedAiSuite',
+      hubCategory: 'ai',
       title: '30 Advanced AI & Exam Suite',
       desc: 'AI Weakness Detector, Adaptive Quiz, Question Paper Generator, Voice Tutor, Certificates, Labs & Peer Study Groups.',
       icon: GraduationCap,
@@ -136,6 +296,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'mathsTools',
+      hubCategory: 'learn',
       title: 'Class 1–12 A–Z Formula Vault',
       desc: 'Chapter-wise A-to-Z formulas for Maths, Physics, Chemistry, Science & Commerce with derivations & common mistakes.',
       icon: TrendingUp,
@@ -150,6 +311,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'notesLibrary',
+      hubCategory: 'learn',
       title: 'Chapter Notes & Topper Vault',
       desc: 'NCERT & State Board structured summaries, formulas & key diagrams.',
       icon: BookOpen,
@@ -161,6 +323,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'mcqQuiz',
+      hubCategory: 'practice',
       title: 'Timed Mock Tests & Ranks',
       desc: 'Real board exam clock, question palette, rank card & bonus coins.',
       icon: Clock,
@@ -175,6 +338,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'scienceLabs',
+      hubCategory: 'learn',
       title: 'Interactive Science Labs',
       desc: 'Live Circuit Ohm’s Law, Optics Lens Bench & pH Indicator simulations.',
       icon: FlaskConical,
@@ -189,6 +353,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'mathsTools',
+      hubCategory: 'practice',
       title: 'Sci-Calc, Tables & Units',
       desc: 'Scientific calculator, 1–30 multiplication tables, 30s speed quiz & SI units.',
       icon: Calculator,
@@ -203,6 +368,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'vocabAndLanguages',
+      hubCategory: 'learn',
       title: 'Vocab, Idioms & Vyakaran',
       desc: 'Board vocabulary, Active-Passive rules, idioms & Hindi Sandhi-Samas.',
       icon: BookA,
@@ -217,6 +383,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'studyPlanner',
+      hubCategory: 'focus',
       title: 'Pomodoro & Study Planner',
       desc: '25/50m deep focus timer, daily timetable checklist & water tracker.',
       icon: Timer,
@@ -231,6 +398,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'mathsTools',
+      hubCategory: 'practice',
       title: 'Geometry & 3D Graph Lab',
       desc: 'Quadratic parabola plotter, Pythagoras triangle & 3D Cylinder/Cone/Sphere lab.',
       icon: Shapes,
@@ -245,6 +413,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'codingAndGk',
+      hubCategory: 'practice',
       title: 'Coding, Binary & Logic Gates',
       desc: 'Base converter, interactive AND/OR/XOR gates, Python/SQL Board practicals.',
       icon: Code2,
@@ -259,6 +428,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'featureAtlas',
+      hubCategory: 'practice',
       title: '12+ Premium Toppers Suite',
       desc: 'Rank Predictor, Live OMR Sheet, Practical Viva Lab, 3D Mensuration, Scholarships & Merit Certificate.',
       icon: Award,
@@ -273,6 +443,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'codingAndGk',
+      hubCategory: 'practice',
       title: 'India Atlas, History & GK',
       desc: 'States & capitals, 1857–1950 freedom timeline & Constitution coin quiz.',
       icon: Globe2,
@@ -287,6 +458,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'examStudio',
+      hubCategory: 'focus',
       title: 'Board Marks, CGPA & Writing',
       desc: 'Percentage & CGPA predictor, 95% target tracker & letter/notice formats.',
       icon: FileText,
@@ -301,6 +473,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'featureAtlas',
+      hubCategory: 'practice',
       title: 'Top Features 100% (10 New Essential Tools)',
       desc: 'Commerce ratios, Arts history quiz, Econ elasticity, exam time split, CGPA, NCERT keywords & practical checklist.',
       icon: Sparkles,
@@ -315,6 +488,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'featureAtlas',
+      hubCategory: 'learn',
       title: 'Top 10 Best Study Lab',
       desc: 'Mind-maps, equation balancer, bio diagrams, trig unit circle, spaced revision & mistake log.',
       icon: Sparkles,
@@ -329,6 +503,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'featureAtlas',
+      hubCategory: 'learn',
       title: '52+ Best Edu Features Lab',
       desc: '52 interactive SVG Physics, Chemistry Bohr/pH, Maths Graphers, Biology Systems, Hindi/English & Strategy Labs.',
       icon: Sparkles,
@@ -343,6 +518,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'featureAtlas',
+      hubCategory: 'practice',
       title: '20 Top Edu Boosters Lab',
       desc: 'Board answer evaluator, blurting recall, linear grapher, circuit workbench, mnemonics, ABO blood lab & IQ sprint.',
       icon: Award,
@@ -357,6 +533,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'paidBatches',
+      hubCategory: 'learn',
       title: 'Topper Paid Batches (Class 1–12)',
       desc: 'All-class Live/Recorded Classes, PDF Notes, DPPs, Mock Tests, Board PYQs & Jharkhand Board Class 9–12 Batches under ₹99.',
       icon: GraduationCap,
@@ -368,6 +545,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'featureAtlas',
+      hubCategory: 'ai',
       title: `All ${TOTAL_FEATURE_COUNT}+ Features Directory`,
       desc: 'Browse all 1,200+ named features — click any feature card to open & use immediately.',
       icon: Sparkles,
@@ -379,6 +557,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
     },
     {
       moduleKey: 'directUpiPremium',
+      hubCategory: 'focus',
       title: 'Direct UPI Pro & Support',
       desc: 'Instant QR/GPay/PhonePe unlock at ₹49 + 24/7 private WhatsApp Support.',
       icon: TrendingUp,
@@ -392,11 +571,18 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
   const visibleLaunchpadItems = launchpadItems.filter((item) => {
     const mode: FeatureControlMode = mods?.[item.moduleKey] ?? 'enabled';
-    return mode !== 'disabled';
+    if (mode === 'disabled') return false;
+    if (activeCategory !== 'all' && item.hubCategory !== activeCategory) return false;
+    return true;
   });
 
+  const fallbackContinueNote = activeNotes[0];
+  const dailyGoalTarget = Math.max(1, Math.min(4, activeNotes.length));
+  const dailyGoalDone = Math.min(dailyGoalTarget, completedInClass);
+  const dailyGoalPct = Math.round((dailyGoalDone / dailyGoalTarget) * 100);
+
   return (
-    <div className="space-y-10">
+    <div className="space-y-8 sm:space-y-10">
       {/* Live Admin Notice / Maintenance Banner */}
       {maintenanceBanner && (
         <div className="px-5 py-3.5 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-xs font-bold text-amber-900 dark:text-amber-200">
@@ -423,13 +609,265 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       )}
 
+      {/* Smart Cmd+K Top Search Bar + Quick Personalization / Low-Data Controls */}
+      <section className="space-y-3">
+        <div className="relative">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchQuery}
+                onFocus={() => {
+                  ensureRegistryLoaded();
+                  setSearchFocused(true);
+                }}
+                onChange={(e) => {
+                  ensureRegistryLoaded();
+                  setSearchQuery(e.target.value);
+                  setSearchFocused(true);
+                }}
+                placeholder={
+                  isHi
+                    ? `${TOTAL_FEATURE_COUNT}+ टूल्स, सूत्र या नोट्स खोजें (जैसे "Quadratic Graph", "Ohm's Law", "Trigonometry")... [Ctrl+K]`
+                    : `Smart Search across ${TOTAL_FEATURE_COUNT}+ tools, formulas & notes (e.g., "Quadratic Graph", "Ohm's Law")... [Ctrl+K]`
+                }
+                className="w-full min-h-[46px] pl-10 pr-10 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {onOpenPersonalize && (
+                <button
+                  type="button"
+                  onClick={onOpenPersonalize}
+                  className="min-h-[46px] px-3.5 py-2 rounded-2xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/70 dark:bg-indigo-950/40 text-xs font-bold text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>{classTheme.label} · {board}</span>
+                </button>
+              )}
+              {onToggleLowData && (
+                <button
+                  type="button"
+                  onClick={onToggleLowData}
+                  title="Village Low-Data Mode saves mobile data & speeds up slow 2G/3G networks"
+                  className={`min-h-[46px] px-3.5 py-2 rounded-2xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    lowDataMode
+                      ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Wifi className="w-3.5 h-3.5" />
+                  <span>{lowDataMode ? 'Lite Mode ON' : 'Low-Data'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Quick Jump Suggestions */}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
+              {isHi ? 'तुरंत खोलें:' : 'Quick Jump:'}
+            </span>
+            {[
+              { label: 'Quadratic Graph', q: 'Quadratic Parabola' },
+              { label: "Ohm's Law Lab", q: "Ohm's Law" },
+              { label: 'Trigonometry Complete', q: 'Trigonometry' },
+              { label: 'Mock Test', q: 'Mock Test' },
+              { label: 'Periodic Table', q: 'Periodic' },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  ensureRegistryLoaded();
+                  setSearchQuery(item.q);
+                  setSearchFocused(true);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => onNavigate('ai')}
+              className="px-2.5 py-1 rounded-lg bg-cyan-50 dark:bg-cyan-950/50 border border-cyan-200 dark:border-cyan-800 text-[11px] font-bold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-100 cursor-pointer"
+            >
+              Doubt Saathi AI →
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('features')}
+              className="px-2.5 py-1 rounded-lg bg-fuchsia-50 dark:bg-fuchsia-950/50 border border-fuchsia-200 dark:border-fuchsia-800 text-[11px] font-bold text-fuchsia-700 dark:text-fuchsia-300 hover:bg-fuchsia-100 cursor-pointer"
+            >
+              All {TOTAL_FEATURE_COUNT}+ Features →
+            </button>
+          </div>
+
+          {/* Search Results Popover */}
+          {searchFocused && searchQuery.trim().length > 0 && (
+            <div className="mt-2 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl space-y-2 max-h-[360px] overflow-y-auto z-30">
+              <div className="flex items-center justify-between px-1">
+                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {smartSearchResults.length} instant matches for "{searchQuery.trim()}"
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchFocused(false)}
+                  className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              {smartSearchResults.length === 0 ? (
+                <div className="p-3 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+                  <span>No exact title match — ask Doubt Saathi AI directly!</span>
+                  {onAskDoubt && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchFocused(false);
+                        onAskDoubt({ prompt: searchQuery.trim(), mode: 'doubt', detailLevel: 'fast' });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Ask AI
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {smartSearchResults.map((hit) => (
+                    <button
+                      key={hit.id}
+                      type="button"
+                      onClick={() => {
+                        setSearchFocused(false);
+                        hit.run();
+                      }}
+                      className="w-full text-left py-2.5 px-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/80 flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {hit.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {hit.subtitle}
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                        {hit.tag} →
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Continue Learning & Daily Goal Card */}
+        <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center shadow-sm">
+          <div className="lg:col-span-7 flex items-center gap-3.5 min-w-0">
+            <div className={`w-11 h-11 rounded-2xl ${classTheme.accentBg} text-white flex items-center justify-center shrink-0`}>
+              <Play className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {isHi ? 'पढ़ाई जारी रखें · Continue Learning' : 'Continue Learning · Personalized for You'}
+              </p>
+              <p className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                {lastActivity
+                  ? lastActivity.title
+                  : fallbackContinueNote
+                  ? (isHi ? fallbackContinueNote.titleHi : fallbackContinueNote.title)
+                  : `${classTheme.label} ${board} Study Vault`}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                {lastActivity
+                  ? lastActivity.subtitle
+                  : fallbackContinueNote
+                  ? `${fallbackContinueNote.subject} · Ch. ${fallbackContinueNote.chapterNumber} · ${fallbackContinueNote.readMinutes} min read`
+                  : `${classTheme.stage} · ${board}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (lastActivity?.noteId) {
+                  const n = notes.find((item) => item.id === lastActivity.noteId);
+                  if (n) {
+                    onOpenNote(n);
+                    return;
+                  }
+                }
+                if (lastActivity?.toolId) {
+                  onOpenTool(lastActivity.toolId);
+                  onNavigate('practice');
+                  return;
+                }
+                if (lastActivity?.targetTab) {
+                  onNavigate(lastActivity.targetTab);
+                  return;
+                }
+                if (fallbackContinueNote) {
+                  onOpenNote(fallbackContinueNote);
+                } else {
+                  onNavigate('library');
+                }
+              }}
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold text-white shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${classTheme.accentBg}`}
+            >
+              <span>{isHi ? 'शुरू करें' : 'Resume'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="lg:col-span-5 lg:border-l lg:border-slate-100 lg:dark:border-slate-800 lg:pl-5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+              <span className="inline-flex items-center gap-1.5">
+                <Target className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>{isHi ? 'आज का लक्ष्य' : 'Daily Study Goal'}</span>
+              </span>
+              <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                {dailyGoalDone}/{dailyGoalTarget} Units · {student.streakDays}d Streak
+              </span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-300"
+                style={{ width: `${dailyGoalPct}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {isHi
+                ? `केवल ${classTheme.label} (${board}) के लिए फ़िल्टर किया गया · ${activeNotes.length} अध्याय तैयार`
+                : `Filtered for ${classTheme.label} (${board}) · ${activeNotes.length} core chapters ready`}
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Hero Split */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className={`lg:col-span-7 flex flex-col justify-between p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 ${classTheme.softSurface}`}>
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-950 border border-yellow-400/60 shadow-sm w-fit">
+        <div className={`lg:col-span-7 min-w-0 flex flex-col justify-between p-5 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 ${classTheme.softSurface}`}>
+          <div className="space-y-4 min-w-0">
+            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-950 border border-yellow-400/60 shadow-sm max-w-full min-w-0">
               <Sparkles className="w-4 h-4 text-yellow-300 shrink-0" />
-              <span className="text-sm sm:text-base font-black uppercase tracking-wider text-yellow-300">
+              <span className="text-xs sm:text-base font-black uppercase tracking-wider text-yellow-300 break-words min-w-0">
                 WELCOME {student.name.toUpperCase()}
               </span>
             </div>
@@ -452,11 +890,11 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               <span>{student.isPremium ? 'Saathi Pro Active' : `${TOTAL_FEATURE_COUNT}+ Features Ready`}</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.14] [text-wrap:balance] max-w-2xl">
+            <h1 className="text-2xl sm:text-4xl lg:text-[2.65rem] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-[1.14] [text-wrap:balance] max-w-2xl">
               {copy.heroHeadline}
             </h1>
 
-            <p className="text-base text-slate-700 dark:text-slate-300 leading-relaxed max-w-xl">
+            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed max-w-xl">
               {copy.heroSub}
             </p>
           </div>
@@ -496,7 +934,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
 
         <div className="lg:col-span-5 relative rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 min-h-[260px] bg-slate-900">
-          {!heroImgError ? (
+          {!heroImgError && !lowDataMode ? (
             <img
               src="/src/assets/images/hero_student_learning_1795928661810.jpg"
               alt="Indian students studying together with textbooks and tablet"
@@ -507,8 +945,10 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           ) : (
             <div className={`w-full h-full min-h-[260px] bg-gradient-to-br ${classTheme.heroGradient} flex flex-col items-center justify-center p-6 text-center`}>
               <GraduationCap className="w-12 h-12 text-white mb-3" />
-              <p className="text-sm font-semibold text-white">Educations Saathi Study Desk</p>
-              <p className="text-xs text-white/85 mt-1">Class 1–12 Bilingual Learning</p>
+              <p className="text-sm font-semibold text-white">
+                {lowDataMode ? 'Fast Village Low-Data Desk' : 'Educations Saathi Study Desk'}
+              </p>
+              <p className="text-xs text-white/85 mt-1">Class 1–12 Bilingual Learning · Instant Mode</p>
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent flex flex-col justify-end p-6">
@@ -522,38 +962,48 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       </section>
 
+      {/* AI Brain Widget on Homepage: 1-Sec Complete Formula Sheets & Scratch Diagrams */}
+      <AiBrainSection
+        language={language}
+        classTheme={classTheme}
+        board={board}
+        lowDataMode={lowDataMode}
+        onEarnCoins={onEarnCoins}
+        onAskDoubt={onAskDoubt}
+      />
+
       {/* Multi-Color 4-Column KPI Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-sm">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-sm min-w-0">
           <div className="flex items-center justify-between text-xs font-semibold text-amber-50">
-            <span>{copy.dailyStreak}</span>
-            <Sparkles className="w-4 h-4" />
+            <span className="truncate">{copy.dailyStreak}</span>
+            <Sparkles className="w-4 h-4 shrink-0" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums">
+          <p className="mt-2 text-xl sm:text-2xl font-extrabold tabular-nums">
             {student.streakDays} Days
           </p>
-          <p className="mt-1 text-xs text-amber-50">Daily active study habit</p>
+          <p className="mt-1 text-[11px] sm:text-xs text-amber-50">Daily active study habit</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm min-w-0">
           <div className="flex items-center justify-between text-xs font-semibold text-emerald-50">
-            <span>{copy.saathiCoins}</span>
-            <Award className="w-4 h-4" />
+            <span className="truncate">{copy.saathiCoins}</span>
+            <Award className="w-4 h-4 shrink-0" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums">
+          <p className="mt-2 text-xl sm:text-2xl font-extrabold tabular-nums">
             {coinsEnabled ? student.coins.toLocaleString() : 'Paused'}
           </p>
-          <p className="mt-1 text-xs text-emerald-50">
+          <p className="mt-1 text-[11px] sm:text-xs text-emerald-50">
             {coinsEnabled ? 'Earned from quizzes & streaks' : 'Coins paused by Admin'}
           </p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-sm">
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-sm min-w-0">
           <div className="flex items-center justify-between text-xs font-semibold text-sky-50">
-            <span>{copy.syllabusProgress}</span>
-            <Target className="w-4 h-4" />
+            <span className="truncate">{copy.syllabusProgress}</span>
+            <Target className="w-4 h-4 shrink-0" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums">
+          <p className="mt-2 text-xl sm:text-2xl font-extrabold tabular-nums">
             {masteryPct}%
           </p>
           <div className="mt-2 h-1.5 w-full rounded-full bg-white/25 overflow-hidden">
@@ -564,51 +1014,64 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-sm">
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-sm min-w-0">
           <div className="flex items-center justify-between text-xs font-semibold text-rose-50">
-            <span>{copy.boardCountdown}</span>
-            <Calendar className="w-4 h-4" />
+            <span className="truncate">{copy.boardCountdown}</span>
+            <Calendar className="w-4 h-4 shrink-0" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold tabular-nums">
+          <p className="mt-2 text-xl sm:text-2xl font-extrabold tabular-nums">
             {daysToBoard} Days
           </p>
-          <p className="mt-1 text-xs text-rose-50">Final exam target schedule</p>
+          <p className="mt-1 text-[11px] sm:text-xs text-rose-50">Final exam target schedule</p>
         </div>
       </section>
 
-      {/* Class 1-12 Dynamic Color Switcher Strip */}
+      {/* Personalized Class Focus + Optional Class 1-12 Spectrum Switcher */}
       <section className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Class {minClass}–{maxClass} Color Spectrum (Tap any class to switch theme & syllabus)
+            {showAllClassesStrip
+              ? `Class ${minClass}–${maxClass} Color Spectrum (Tap any class to switch theme & syllabus)`
+              : `Personalized for ${classTheme.label} · ${board} (Other classes hidden cleanly)`}
           </p>
-          <button
-            type="button"
-            onClick={() => onNavigate('features')}
-            className="text-xs font-bold text-fuchsia-600 dark:text-fuchsia-400 hover:underline cursor-pointer"
-          >
-            View All {TOTAL_FEATURE_COUNT}+ Features →
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowAllClassesStrip((prev) => !prev)}
+              className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+            >
+              {showAllClassesStrip ? `Focus only ${classTheme.label}` : `Switch Class (${minClass}–${maxClass})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('features')}
+              className="text-xs font-bold text-fuchsia-600 dark:text-fuchsia-400 hover:underline cursor-pointer"
+            >
+              All {TOTAL_FEATURE_COUNT}+ Features →
+            </button>
+          </div>
         </div>
-        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2">
-          {CLASS_THEMES.filter((ct) => ct.classNum >= minClass && ct.classNum <= maxClass).map((ct) => {
-            const active = ct.classNum === classTheme.classNum;
-            return (
-              <button
-                key={ct.classNum}
-                type="button"
-                onClick={() => onSelectClass(ct.classNum)}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  active
-                    ? `bg-gradient-to-r ${ct.heroGradient} text-white shadow-sm scale-[1.03]`
-                    : `${ct.softSurface} ${ct.accentText} border border-slate-200/70 dark:border-slate-700 hover:opacity-90`
-                }`}
-              >
-                Class {ct.classNum}
-              </button>
-            );
-          })}
-        </div>
+        {showAllClassesStrip && (
+          <div className="grid grid-cols-3 min-[360px]:grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5 sm:gap-2">
+            {CLASS_THEMES.filter((ct) => ct.classNum >= minClass && ct.classNum <= maxClass).map((ct) => {
+              const active = ct.classNum === classTheme.classNum;
+              return (
+                <button
+                  key={ct.classNum}
+                  type="button"
+                  onClick={() => onSelectClass(ct.classNum)}
+                  className={`py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                    active
+                      ? `bg-gradient-to-r ${ct.heroGradient} text-white shadow-sm scale-[1.03]`
+                      : `${ct.softSurface} ${ct.accentText} border border-slate-200/70 dark:border-slate-700 hover:opacity-90`
+                  }`}
+                >
+                  Class {ct.classNum}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Senior Secondary Stream Explorer (Science · Commerce · Arts) */}
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
@@ -699,19 +1162,55 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       </section>
 
-      {/* Colorful Study Launchpad */}
+      {/* 4-Category Smart Study Launchpad */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-            Colorful Study Launchpad
-          </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              {isHi ? 'स्मार्ट अध्ययन श्रेणियाँ (4-Tab Hub)' : 'Smart 4-Category Study Launchpad'}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {isHi
+                ? 'Learn, Practice, AI Tools और Focus में आसानी से चुनें (सभी फीचर्स सुरक्षित)'
+                : 'Filter cleanly across Learn, Practice, AI Tools & Focus — zero clutter'}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => setShowParentView((prev) => !prev)}
-            className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+            className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer self-start sm:self-auto"
           >
             {showParentView ? 'Switch to Student View' : 'Parent Progress View'}
           </button>
+        </div>
+
+        {/* 4-Tab Mental Model Category Switcher */}
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 w-fit max-w-full">
+          {[
+            { id: 'all', label: 'All Modules', icon: Compass },
+            { id: 'learn', label: 'Learn (Notes & Labs)', icon: BookOpen },
+            { id: 'practice', label: 'Practice (Mock & PYQs)', icon: Calculator },
+            { id: 'ai', label: 'AI Tools (Doubt & 30 AI)', icon: Sparkles },
+            { id: 'focus', label: 'Focus (Pomodoro & Pro)', icon: Timer },
+          ].map((tab) => {
+            const TabIcon = tab.icon;
+            const active = activeCategory === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCategory(tab.id as HubCategoryFilter)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  active
+                    ? `${classTheme.accentBg} text-white shadow-sm`
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900'
+                }`}
+              >
+                <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {showParentView ? (
@@ -813,12 +1312,12 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               return (
                 <div
                   key={note.id}
-                  className="py-3.5 flex items-center justify-between gap-4"
+                  className="py-3.5 flex items-center justify-between gap-2 sm:gap-4"
                 >
                   <button
                     type="button"
                     onClick={() => onToggleChapterComplete(note.id)}
-                    className="flex items-center gap-3 text-left min-h-[44px] flex-1 cursor-pointer"
+                    className="flex items-center gap-3 text-left min-h-[44px] flex-1 min-w-0 cursor-pointer"
                   >
                     <CheckCircle2
                       className={`w-5 h-5 shrink-0 transition-colors ${
@@ -831,7 +1330,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                       <p className={`text-sm font-semibold truncate ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
                         {language === 'hi' ? note.titleHi : note.title}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         <span className={`font-semibold ${pal.text}`}>{note.subject}</span> · Ch. {note.chapterNumber} · {note.readMinutes} min
                       </p>
                     </div>

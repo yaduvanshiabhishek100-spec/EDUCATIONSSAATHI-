@@ -254,7 +254,7 @@ export const TopTwentyFeaturesSuite: React.FC<TopTwentyFeaturesSuiteProps> = ({
   const line2 = buildLineCoords(a2, b2, c2);
 
   const exportCardTxt = () => {
-    const content = `${noteCardTitle}\n${'='.repeat(noteCardTitle.length)}\nFormula: ${noteCardFormula}\n\nSummary:\n${noteCardBody}\n\n-- Exported from Educations Saathi (Developed by ABHISHEK KUMAR)`;
+    const content = `${noteCardTitle}\n${'='.repeat(noteCardTitle.length)}\nFormula: ${noteCardFormula}\n\nSummary:\n${noteCardBody}\n\n-- Exported from Educations Saathi (DEVELOPED BY: ABHISHEK YADAV)`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -632,7 +632,7 @@ export const TopTwentyFeaturesSuite: React.FC<TopTwentyFeaturesSuiteProps> = ({
                 </div>
               </div>
               <div className="md:col-span-6 flex justify-center">
-                <svg viewBox="0 0 240 240" className="w-60 h-60 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                <svg viewBox="0 0 240 240" className="w-full max-w-[240px] aspect-square rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
                   <line x1="120" y1="0" x2="120" y2="240" stroke="#94a3b8" strokeWidth="1" />
                   <line x1="0" y1="120" x2="240" y2="120" stroke="#94a3b8" strokeWidth="1" />
                   <line x1={line1.x1} y1={line1.y1} x2={line1.x2} y2={line1.y2} stroke="#2563eb" strokeWidth="2.5" />

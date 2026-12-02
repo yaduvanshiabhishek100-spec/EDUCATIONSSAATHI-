@@ -1,5 +1,12 @@
 import { ALL_CLASS_FORMULAS } from './allClassFormulas.ts';
 import { PERIODIC_ELEMENTS_118 } from './periodicTable118.ts';
+import {
+  GENERATED_MCQS_9_TO_12,
+  GENERATED_NOTES_9_TO_12,
+  GENERATED_PYQS_9_TO_12,
+  GENERATED_QAS_9_TO_12,
+  GENERATED_QUIZ_9_TO_12,
+} from './class9to12StudyPack.ts';
 import type {
   AcademicStream,
   BoardName,
@@ -11,6 +18,7 @@ import type {
   LanguageMode,
   McqQuestion,
   PyqPaper,
+  QaItem,
 } from '../types.ts';
 
 export const BOARDS: BoardName[] = [
@@ -665,6 +673,7 @@ export const INITIAL_NOTES: ChapterNote[] = [
     topperTipHi: 'मानचित्र अभ्यास (प्रमुख बंदरगाह, कोयला-लौह क्षेत्र, तारापुर/कलपक्कम) से पूरे 5/5 मानचित्र अंक पक्के होते हैं।',
     readMinutes: 11,
   },
+  ...GENERATED_NOTES_9_TO_12,
 ];
 
 export const INITIAL_PYQS: PyqPaper[] = [
@@ -824,7 +833,10 @@ export const INITIAL_PYQS: PyqPaper[] = [
       },
     ],
   },
+  ...GENERATED_PYQS_9_TO_12,
 ];
+
+export const INITIAL_QAS: QaItem[] = GENERATED_QAS_9_TO_12;
 
 export const INITIAL_MCQS: McqQuestion[] = [
   {
@@ -1023,6 +1035,8 @@ export const INITIAL_MCQS: McqQuestion[] = [
     explanation: 'Griffith Taylor introduced Neo-Determinism as a middle path between Environmental Determinism and Possibilism.',
     explanationHi: 'ग्रिफिथ टेलर ने पर्यावरणीय निश्चयवाद और संभववाद के मध्य मार्ग के रूप में नव-निश्चयवाद दिया।',
   },
+  ...GENERATED_MCQS_9_TO_12,
+  ...GENERATED_QUIZ_9_TO_12,
 ];
 
 export const INITIAL_FLASHCARDS: FlashcardItem[] = [

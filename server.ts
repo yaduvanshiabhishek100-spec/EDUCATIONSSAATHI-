@@ -5,6 +5,13 @@ import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import dotenv from 'dotenv';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { CLASS_9_TO_12_PACKS } from './src/data/class9to12StudyPack.ts';
+import {
+  buildFallbackScratchDiagram,
+  findInstantAiBrainPack,
+  formatAiBrainPackToText,
+  stripRawMarkdownSigns,
+} from './src/data/aiBrainKnowledge.ts';
 
 dotenv.config();
 
@@ -114,6 +121,9 @@ interface StoreData {
       content: string;
       resourceUrl?: string;
       isFreeDemo: boolean;
+      classNum?: number;
+      stream?: 'Science' | 'Commerce' | 'Arts' | 'General';
+      chapterPackId?: string;
       createdAt: string;
     }>;
     createdAt: string;
@@ -340,6 +350,36 @@ const SESSION_SECRET =
     : crypto.randomBytes(32).toString('hex'));
 const IMAGE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 
+function buildBatchPackMaterials(
+  batchPrefix: string,
+  targetClasses: number[],
+  freeDemoStreamLimit = 1
+): StoreData['batches'][number]['materials'] {
+  const seenStreams = new Set<string>();
+  const baseTs = Date.now() - 86400 * 1000;
+  return CLASS_9_TO_12_PACKS.filter((p) => targetClasses.includes(p.classNum)).map((pack, idx) => {
+    const streamKey = `${pack.classNum}-${pack.stream}`;
+    let isDemo = false;
+    if (!seenStreams.has(streamKey) && seenStreams.size < freeDemoStreamLimit * targetClasses.length) {
+      seenStreams.add(streamKey);
+      isDemo = true;
+    }
+    return {
+      id: `mat-${batchPrefix}-${pack.id}`,
+      kind: 'notes_pdf' as const,
+      title: `Class ${pack.classNum} ${pack.subject} · Ch ${pack.chapterNumber}: ${pack.title} (${pack.titleHi})`,
+      subject: pack.subject,
+      scheduleOrMeta: `${pack.stream} Stream · 10-Page EN/HI Notes · 20 MCQ · 20 Quiz · 20 Imp Q&A`,
+      content: `Complete Bilingual Chapter Study Pack (${pack.board}):\n• 10-Page Detailed Notes (English + हिन्दी Medium)\n• 20 Chapter MCQs with bilingual solutions\n• 20 Interactive Chapter Quiz Drills (Assertion-Reason, Formula & Concept)\n• 20 Important Board Questions & Answers (1M/2M/3M/5M)\n• Solved All-Board PYQs (CBSE, ICSE, Bihar, JAC, UP, MP, Rajasthan, Maharashtra)\n\nOpen the Chapter Study Vault inside this Classroom to read all 10 pages & attempt the live MCQ/Quiz tests.`,
+      isFreeDemo: isDemo,
+      classNum: pack.classNum,
+      stream: pack.stream,
+      chapterPackId: pack.id,
+      createdAt: new Date(baseTs - idx * 60000).toISOString(),
+    };
+  });
+}
+
 function createDefaultStore(): StoreData {
   return {
     adminUserId: 'narendramodi91@gamil.com',
@@ -476,10 +516,31 @@ function createDefaultStore(): StoreData {
       {
         id: 'batch-all-foundation',
         title: 'Sankalp All-Class Mastery Batch (Class 1–12)',
-        tagline: 'Complete Live + Recorded Classes, Handwritten Notes, Daily DPP & 10-Year PYQs for every class',
+        tagline: 'Complete Live + Recorded Classes, Bilingual 10-Page Notes, 20 MCQ/Quiz/Imp Q&A per chapter & 10-Year PYQs for every class',
         targetClasses: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         board: 'All Boards',
-        subjects: ['Mathematics', 'Science', 'English', 'Hindi', 'Social Science'],
+        subjects: [
+          'Mathematics',
+          'Science',
+          'Physics',
+          'Chemistry',
+          'Biology',
+          'Computer Science',
+          'Accountancy',
+          'Business Studies',
+          'Economics',
+          'Applied Mathematics',
+          'Entrepreneurship',
+          'Social Science',
+          'History',
+          'Political Science',
+          'Geography',
+          'Sociology',
+          'Psychology',
+          'English',
+          'Hindi',
+          'Sanskrit',
+        ],
         facultyName: 'Abhishek Kumar & Senior Mentors',
         priceInr: 299,
         originalPriceInr: 999,
@@ -530,16 +591,17 @@ function createDefaultStore(): StoreData {
             isFreeDemo: false,
             createdAt: new Date(Date.now() - 36000 * 1000).toISOString(),
           },
+          ...buildBatchPackMaterials('all', [9, 10, 11, 12], 1),
         ],
         createdAt: new Date(Date.now() - 86400 * 1000).toISOString(),
       },
       {
         id: 'batch-board-9-10',
         title: 'Udaan Class 9 & 10 Board 98% Topper Batch',
-        tagline: 'Targeted Board Exam Sprint with 10-Yr Solved PYQs, Competency Case Studies & Weekly Tests',
+        tagline: 'Targeted Board Exam Sprint with Bilingual 10-Page Notes, 20 MCQ/Quiz/Imp Q&A per chapter & 10-Yr Solved PYQs',
         targetClasses: [9, 10],
         board: 'All Boards',
-        subjects: ['Mathematics', 'Science', 'Social Science', 'English', 'Hindi'],
+        subjects: ['Mathematics', 'Science', 'Social Science', 'English', 'Hindi', 'Computer Science', 'Sanskrit'],
         facultyName: 'Dr. R.K. Verma & Team Saathi',
         priceInr: 399,
         originalPriceInr: 1299,
@@ -579,16 +641,38 @@ function createDefaultStore(): StoreData {
             isFreeDemo: false,
             createdAt: new Date(Date.now() - 24000 * 1000).toISOString(),
           },
+          ...buildBatchPackMaterials('b910', [9, 10], 1),
         ],
         createdAt: new Date(Date.now() - 72000 * 1000).toISOString(),
       },
       {
         id: 'batch-jac-9-12-combo',
         title: 'Jharkhand Board (JAC) Class 9–12 Complete Topper Combo',
-        tagline: 'JAC Board Class 9, 10, 11 & 12 Live/Recorded Classes, JAC Model Sets, Verma/NCERT Notes, Daily DPP & PYQs under ₹99',
+        tagline: 'JAC Board Class 9, 10, 11 & 12 All Streams (Science, Commerce, Arts) Bilingual Notes, 20 MCQ/Quiz/Imp Q&A & PYQs under ₹99',
         targetClasses: [9, 10, 11, 12],
         board: 'Jharkhand Board',
-        subjects: ['Mathematics', 'Science', 'Physics', 'Chemistry', 'Biology', 'Social Science', 'Hindi', 'English'],
+        subjects: [
+          'Mathematics',
+          'Science',
+          'Physics',
+          'Chemistry',
+          'Biology',
+          'Computer Science',
+          'Accountancy',
+          'Business Studies',
+          'Economics',
+          'Applied Mathematics',
+          'Entrepreneurship',
+          'Social Science',
+          'History',
+          'Political Science',
+          'Geography',
+          'Sociology',
+          'Psychology',
+          'Hindi',
+          'English',
+          'Sanskrit',
+        ],
         facultyName: 'Abhishek Kumar & JAC Board Mentors',
         priceInr: 79,
         originalPriceInr: 799,
@@ -639,16 +723,17 @@ function createDefaultStore(): StoreData {
             isFreeDemo: false,
             createdAt: new Date(Date.now() - 24000 * 1000).toISOString(),
           },
+          ...buildBatchPackMaterials('jac912', [9, 10, 11, 12], 1),
         ],
         createdAt: new Date(Date.now() - 40000 * 1000).toISOString(),
       },
       {
         id: 'batch-jac-9-10',
         title: 'JAC Jharkhand Board Class 9 & 10 Matric Sankalp Batch',
-        tagline: 'Targeted Jharkhand Board Class 9 & 10 Matric Preparation with JCERT Notes, Model Paper Sets & MCQs at ₹49',
+        tagline: 'Targeted Jharkhand Board Class 9 & 10 Matric Preparation with JCERT Bilingual 10-Page Notes, 20 MCQ/Quiz & PYQs at ₹49',
         targetClasses: [9, 10],
         board: 'Jharkhand Board',
-        subjects: ['Mathematics', 'Science', 'Social Science', 'Hindi', 'English', 'Sanskrit'],
+        subjects: ['Mathematics', 'Science', 'Social Science', 'Hindi', 'English', 'Computer Science', 'Sanskrit'],
         facultyName: 'R.K. Mahto & Team Saathi',
         priceInr: 49,
         originalPriceInr: 499,
@@ -688,16 +773,36 @@ function createDefaultStore(): StoreData {
             isFreeDemo: false,
             createdAt: new Date(Date.now() - 18000 * 1000).toISOString(),
           },
+          ...buildBatchPackMaterials('jac910', [9, 10], 1),
         ],
         createdAt: new Date(Date.now() - 35000 * 1000).toISOString(),
       },
       {
         id: 'batch-jac-11-12',
-        title: 'JAC Jharkhand Board Class 11 & 12 Inter Topper Batch',
-        tagline: 'JAC Inter Class 11 & 12 Physics, Chemistry, Maths, Biology, English & Economics Full Board Batch under ₹99',
+        title: 'JAC Jharkhand Board Class 11 & 12 Inter Topper Batch (All Streams)',
+        tagline: 'JAC Inter Class 11 & 12 Science, Commerce & Arts Bilingual 10-Page Notes, 20 MCQ, 20 Quiz & 20 Imp Q&A under ₹99',
         targetClasses: [11, 12],
         board: 'Jharkhand Board',
-        subjects: ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'English', 'Economics'],
+        subjects: [
+          'Physics',
+          'Chemistry',
+          'Mathematics',
+          'Biology',
+          'Computer Science',
+          'Accountancy',
+          'Business Studies',
+          'Economics',
+          'Applied Mathematics',
+          'Entrepreneurship',
+          'History',
+          'Political Science',
+          'Geography',
+          'Sociology',
+          'Psychology',
+          'English',
+          'Hindi',
+          'Sanskrit',
+        ],
         facultyName: 'S.K. Sinha & Senior Faculty',
         priceInr: 89,
         originalPriceInr: 899,
@@ -737,8 +842,79 @@ function createDefaultStore(): StoreData {
             isFreeDemo: false,
             createdAt: new Date(Date.now() - 12000 * 1000).toISOString(),
           },
+          ...buildBatchPackMaterials('jac1112', [11, 12], 1),
         ],
         createdAt: new Date(Date.now() - 30000 * 1000).toISOString(),
+      },
+      {
+        id: 'batch-11-12-all-streams',
+        title: 'Shikhar Class 11 & 12 All Streams Board Mastery Batch (Science · Commerce · Arts)',
+        tagline: 'Complete Bilingual (Hindi + English) Class 11 & 12 Science, Commerce, Arts & Languages — 10-Page Notes, 20 MCQ, 20 Quiz & 20 Imp Q&A + All-Board PYQs',
+        targetClasses: [11, 12],
+        board: 'All Boards',
+        subjects: [
+          'Physics',
+          'Chemistry',
+          'Mathematics',
+          'Biology',
+          'Computer Science',
+          'Accountancy',
+          'Business Studies',
+          'Economics',
+          'Applied Mathematics',
+          'Entrepreneurship',
+          'History',
+          'Political Science',
+          'Geography',
+          'Sociology',
+          'Psychology',
+          'English',
+          'Hindi',
+          'Sanskrit',
+        ],
+        facultyName: 'Abhishek Kumar & All-Stream Senior Mentors',
+        priceInr: 349,
+        originalPriceInr: 1499,
+        validityDays: 365,
+        startDate: '2026-12-01',
+        endDate: '2027-05-31',
+        badgeText: '11–12 All Streams',
+        accentGradient: 'from-rose-600 via-fuchsia-600 to-indigo-600',
+        active: true,
+        perks: [
+          'Science (Phy, Chem, Maths, Bio, CS), Commerce (Acct, BST, Eco, Applied Maths, Ent) & Arts (Hist, Pol Sci, Geo, Soc, Psych)',
+          'Strict 10-Page Bilingual Notes (Hindi + English) per Chapter across All Boards',
+          '20 Chapter MCQs + 20 Chapter Quiz Drills + 20 Important Board Q&As per Chapter',
+          'All-Board Solved PYQs (CBSE, ICSE, Bihar, JAC, UP, MP, Rajasthan, Maharashtra)',
+          '24/7 Stream Mentor Doubt Clearing & Merit Certificate',
+        ],
+        includesDoubtSupport: true,
+        includesCertificate: true,
+        includesLiveClasses: true,
+        materials: [
+          {
+            id: 'mat-streams-overview-1',
+            kind: 'live_class',
+            title: 'Class 11–12 Science, Commerce & Arts 98% Board Strategy (Free Demo)',
+            subject: 'All Streams Orientation',
+            scheduleOrMeta: 'Hindi + English Medium · All Boards',
+            content: 'Covers NCERT + State Board exam weightage across Physics, Chemistry, Accountancy, Economics, History, Political Science & Languages.',
+            isFreeDemo: true,
+            createdAt: new Date(Date.now() - 28000 * 1000).toISOString(),
+          },
+          {
+            id: 'mat-streams-pyq-1',
+            kind: 'pyq',
+            title: 'Class 11 & 12 All-Stream Solved PYQ & 5-Mark Answer Writing Guide',
+            subject: 'Science · Commerce · Arts',
+            scheduleOrMeta: 'CBSE · Bihar · JAC · UP · ICSE',
+            content: 'Step-by-step derivations, ledger formats, economics diagrams, and case-study frameworks across every stream.',
+            isFreeDemo: false,
+            createdAt: new Date(Date.now() - 20000 * 1000).toISOString(),
+          },
+          ...buildBatchPackMaterials('all1112', [11, 12], 1),
+        ],
+        createdAt: new Date(Date.now() - 25000 * 1000).toISOString(),
       },
     ],
     banners: [
@@ -901,8 +1077,29 @@ function loadStore(): StoreData {
     const defControls = createDefaultFeatureControls();
     const existingBatches = Array.isArray(parsed.batches) ? [...parsed.batches] : [...def.batches];
     for (const defBatch of def.batches) {
-      if (!existingBatches.some((b) => b.id === defBatch.id)) {
+      const existingIdx = existingBatches.findIndex((b) => b.id === defBatch.id);
+      if (existingIdx === -1) {
         existingBatches.push(defBatch);
+      } else {
+        const curBatch = existingBatches[existingIdx];
+        const curSubjects = Array.isArray(curBatch.subjects) ? [...curBatch.subjects] : [];
+        for (const sub of defBatch.subjects) {
+          if (!curSubjects.includes(sub)) {
+            curSubjects.push(sub);
+          }
+        }
+        const curMaterials = Array.isArray(curBatch.materials) ? [...curBatch.materials] : [];
+        const existingMatIds = new Set(curMaterials.map((m) => m.id));
+        for (const defMat of defBatch.materials) {
+          if (!existingMatIds.has(defMat.id)) {
+            curMaterials.push(defMat);
+          }
+        }
+        existingBatches[existingIdx] = {
+          ...curBatch,
+          subjects: curSubjects,
+          materials: curMaterials,
+        };
       }
     }
     const mergedAllowedBoards = Array.isArray(parsed.featureControls?.platformControls?.allowedBoards)
@@ -1081,12 +1278,23 @@ function detectEffectiveMode(requestedMode: string, prompt: string): string {
 }
 
 function cleanAiFormatting(text: string): string {
-  return text
-    .replace(/^[ \t]*([-*_]){3,}[ \t]*$/gm, '')
-    .replace(/\/{3,}/g, '')
-    .replace(/\*{3,}/g, '**')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return stripRawMarkdownSigns(text);
+}
+
+function withAiTimeout<T>(promise: Promise<T>, ms: number, label = 'AI request timed out'): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(label)), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
 }
 
 interface CurriculumTopicKnowledge {
@@ -1576,6 +1784,132 @@ function findMatchingTopic(prompt: string): CurriculumTopicKnowledge | null {
   return null;
 }
 
+type PreferredAiProvider = 'auto' | 'gemini' | 'openrouter';
+
+function normalizeAiProvider(val: unknown): PreferredAiProvider {
+  if (val === 'gemini' || val === 'openrouter') return val;
+  return 'auto';
+}
+
+function cleanSecretValue(val: string | undefined): string | undefined {
+  if (!val) return undefined;
+  const trimmed = val.trim().replace(/^["']|["']$/g, '').trim();
+  if (
+    !trimmed ||
+    trimmed === 'MY_GEMINI_API_KEY' ||
+    trimmed === 'undefined' ||
+    trimmed === 'null'
+  ) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+function findEnvSecret(exactNames: string[], keyPattern: RegExp, tokenPrefix?: string): string | undefined {
+  for (const name of exactNames) {
+    const val = cleanSecretValue(process.env[name]);
+    if (val) return val;
+  }
+  for (const [k, rawVal] of Object.entries(process.env)) {
+    if (keyPattern.test(k)) {
+      const val = cleanSecretValue(rawVal);
+      if (val) return val;
+    }
+  }
+  if (tokenPrefix) {
+    for (const rawVal of Object.values(process.env)) {
+      const val = cleanSecretValue(rawVal);
+      if (val && val.startsWith(tokenPrefix)) return val;
+    }
+  }
+  return undefined;
+}
+
+function getServerAiSecrets(): { geminiKey?: string; openRouterKey?: string } {
+  const geminiKey = findEnvSecret(
+    ['GEMINI_API_KEY', 'GOOGLE_GEMINI_API_KEY', 'GOOGLE_API_KEY'],
+    /^(?:VITE_)?(?:GOOGLE_)?GEMINI(?:_API)?_KEY$/i
+  );
+  const openRouterKey = findEnvSecret(
+    ['OPENROUTER_API_KEY', 'OPEN_ROUTER_API_KEY', 'OPENROUTER_KEY', 'OPENROUTER_API', 'OPENROUTER', 'VITE_OPENROUTER_API_KEY'],
+    /open.?router/i,
+    'sk-or-v1-'
+  );
+  return { geminiKey, openRouterKey };
+}
+
+async function callOpenRouterApi(params: {
+  openRouterKey: string;
+  messages: Array<{ role: 'system' | 'user'; content: unknown }>;
+  hasImage?: boolean;
+  jsonMode?: boolean;
+  maxTokens?: number;
+  timeoutMs?: number;
+}): Promise<{ content?: string; modelUsed?: string; error?: { message: string; statusCode: number } }> {
+  const { openRouterKey, messages, hasImage = false, jsonMode = false, maxTokens = 2048, timeoutMs = 12000 } = params;
+  const candidateModels = hasImage
+    ? ['google/gemini-2.5-flash', 'google/gemini-2.0-flash-001', 'openrouter/auto']
+    : ['deepseek/deepseek-chat', 'google/gemini-2.5-flash', 'openrouter/auto'];
+
+  let lastErr: { message: string; statusCode: number } | undefined;
+
+  for (let i = 0; i < candidateModels.length; i++) {
+    const model = candidateModels[i];
+    try {
+      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        signal: AbortSignal.timeout(timeoutMs),
+        headers: {
+          Authorization: `Bearer ${openRouterKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': process.env.APP_URL || 'https://educationssaathi.vercel.app',
+          'X-Title': 'Educations Saathi',
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.3,
+          max_tokens: maxTokens,
+          ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+        }),
+      });
+
+      if (resp.ok) {
+        const data = (await resp.json()) as {
+          model?: string;
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const content = data.choices?.[0]?.message?.content;
+        if (content && content.trim()) {
+          return { content, modelUsed: data.model || model };
+        }
+        lastErr = { message: 'OpenRouter returned an empty response.', statusCode: 502 };
+      } else {
+        const errBody = await resp.text().catch(() => '');
+        lastErr = {
+          message: `OpenRouter API error (${resp.status}). Check OPENROUTER_API_KEY in Settings → Secrets. ${errBody.slice(0, 140)}`.trim(),
+          statusCode: resp.status >= 400 && resp.status < 600 ? resp.status : 502,
+        };
+        // Retry next fallback model on rate-limit, unavailable model, or credit-restricted paid model
+        const canRetryModel = resp.status === 402 || resp.status === 404 || resp.status === 429 || resp.status >= 500;
+        if (canRetryModel && i < candidateModels.length - 1) {
+          continue;
+        }
+        return { error: lastErr };
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      lastErr = {
+        message: `OpenRouter network error: ${msg.slice(0, 180)}`,
+        statusCode: 502,
+      };
+      if (i < candidateModels.length - 1) continue;
+    }
+  }
+
+  return { error: lastErr || { message: 'OpenRouter request failed.', statusCode: 502 } };
+}
+
 const aiResponseCache = new Map<string, { reply: string; provider: string; resolvedMode: string; ts: number }>();
 
 function getAiCacheKey(params: {
@@ -1587,8 +1921,10 @@ function getAiCacheKey(params: {
   subject: string;
   prompt: string;
   questionCount: number;
+  aiProvider?: string;
 }): string {
   return [
+    params.aiProvider || 'auto',
     params.mode,
     params.detailLevel,
     params.language,
@@ -2025,30 +2361,33 @@ ${topicMatch.formulas.map((f) => `- ${f}`).join('\n')}
 ${topicMatch.questionsEn.map((q, i) => `${i + 1}. ${q}`).join('\n')}`;
   }
 
-  const focusTopic = cleanPrompt.replace(/\b(give me|explain|what is|solve|find|in hindi|please)\b/gi, '').trim() || subject;
-  if (language === 'hi') {
-    return `**${focusTopic} — त्वरित बोर्ड गाइड** (कक्षा ${classNum} · ${board} · ${subject})
+  const rawLocalReply = (() => {
+    const focusTopic = cleanPrompt.replace(/\b(give me|explain|what is|solve|find|in hindi|please)\b/gi, '').trim() || subject;
+    if (language === 'hi') {
+      return `${focusTopic} — त्वरित बोर्ड गाइड (कक्षा ${classNum} · ${board} · ${subject})
 
-**1. तुरंत परीक्षा-उत्तर संरचना:**
-1. **परिभाषा (1 अंक):** ${focusTopic} की सटीक NCERT/बोर्ड परिभाषा स्पष्ट शब्दों में लिखें।
-2. **मुख्य सिद्धांत व सूत्र (2 अंक):** संबंधित नियम, समीकरण एवं SI मात्रक को अलग बॉक्स में दर्शाएँ।
-3. **उदाहरण व आरेख (2 अंक):** एक व्यावहारिक उदाहरण तथा स्वच्छ नामांकित चित्र (यदि लागू हो) अवश्य दें।
+1. तुरंत परीक्षा-उत्तर संरचना:
+1. परिभाषा (1 अंक): ${focusTopic} की सटीक NCERT/बोर्ड परिभाषा स्पष्ट शब्दों में लिखें।
+2. मुख्य सिद्धांत व सूत्र (2 अंक): संबंधित नियम, समीकरण एवं SI मात्रक को अलग बॉक्स में दर्शाएँ।
+3. उदाहरण व आरेख (2 अंक): एक व्यावहारिक उदाहरण तथा स्वच्छ नामांकित चित्र (यदि लागू हो) अवश्य दें।
 
-**2. त्वरित अभ्यास सुझाव:**
-- मुख्य शब्दों को रेखांकित (underline) करें ताकि परीक्षक पूरे चरण-अंक (step marks) दें।
-- किसी भी कस्टम प्रश्न या फ़ोटो का लाइव AI समाधान पाने के लिए सर्वर Secrets में **GEMINI_API_KEY** जोड़ें।`;
-  }
+2. त्वरित अभ्यास सुझाव:
+• मुख्य शब्दों को रेखांकित (underline) करें ताकि परीक्षक पूरे चरण-अंक (step marks) दें।
+• किसी भी कस्टम प्रश्न या फ़ोटो का लाइव AI समाधान पाने के लिए सर्वर Secrets में GEMINI_API_KEY जोड़ें।`;
+    }
 
-  return `**${focusTopic} — Instant Exam Answer Framework** (Class ${classNum} · ${board} · ${subject})
+    return `${focusTopic} — Instant Exam Answer Framework (Class ${classNum} · ${board} · ${subject})
 
-**1. Direct Exam Structure (${board} Marking Scheme):**
-1. **Crisp Definition (1 Mark):** Begin with the exact textbook principle defining **${focusTopic}**.
-2. **Core Formula / Rule (2 Marks):** State the governing relation, variable meanings, and SI units clearly.
-3. **Solved Example / Application (2 Marks):** Show step-by-step substitution or a real-life application with neat labels.
+1. Direct Exam Structure (${board} Marking Scheme):
+1. Crisp Definition (1 Mark): Begin with the exact textbook principle defining ${focusTopic}.
+2. Core Formula / Rule (2 Marks): State the governing relation, variable meanings, and SI units clearly.
+3. Solved Example / Application (2 Marks): Show step-by-step substitution or a real-life application with neat labels.
 
-**2. Quick Accuracy Tip:**
-- Check units before solving numericals and highlight the final answer clearly.
-- Add **GEMINI_API_KEY** in **Settings → Secrets** for live unlimited AI explanations on custom photos & unique questions.`;
+2. Quick Accuracy Tip:
+• Check units before solving numericals and highlight the final answer clearly.
+• Add GEMINI_API_KEY in Settings → Secrets for live unlimited AI explanations on custom photos & unique questions.`;
+  })();
+  return cleanAiFormatting(rawLocalReply);
 }
 
 function buildDetailedSystemInstruction(params: {
@@ -2063,7 +2402,7 @@ function buildDetailedSystemInstruction(params: {
   const { effectiveMode, langLabel, classNum, board, subject, detailLevel, questionCount } = params;
   const isUltra = detailLevel === 'ultra';
   const isFast = detailLevel === 'fast';
-  const formattingRules = `Formatting rules: Do NOT use horizontal rules (--- or ***), do NOT use triple asterisks, do NOT use //// symbols, and use clean Unicode math/science symbols (×, ÷, √, ², ³, π, θ, →, Δ, Ω, ±, ≈, ≠, ≤, ≥). Write clearly with bold headings and numbered points.`;
+  const formattingRules = `STRICT FORMATTING RULES: NEVER use asterisks (*, **, ***, ****), NEVER use forward slashes (////), NEVER use horizontal dashes (---, ===), NEVER use hash signs (###), NEVER use backticks or $ LaTeX markers anywhere. Write clean plain headings ending with a colon (e.g. Direct Answer:, Key Formulas:, Step-by-Step Solution:) and numbered points (1., 2., 3.) with Unicode symbols (×, ÷, √, ², ³, π, θ, →, Δ, Ω, ±, ≈, ≠, ≤, ≥).`;
 
   if (effectiveMode === 'mcq') {
     return `You are Doubt Saathi, an expert Indian Class 1-12 (${board}) board exam question setter.
@@ -2147,8 +2486,10 @@ async function callAiProvider(params: {
   imageDataUrl: string | null;
   detailLevel: 'fast' | 'long' | 'ultra';
   questionCount: number;
+  aiProvider?: PreferredAiProvider;
 }): Promise<{ reply: string; provider: string; resolvedMode: string; cached?: boolean; error?: string; statusCode?: number }> {
   const { mode, language, classNum, board, subject, prompt, imageDataUrl, detailLevel, questionCount } = params;
+  const preferredProvider = normalizeAiProvider(params.aiProvider);
   const effectiveMode = detectEffectiveMode(mode, prompt);
   const langLabel =
     language === 'hi'
@@ -2167,6 +2508,7 @@ async function callAiProvider(params: {
         subject,
         prompt,
         questionCount,
+        aiProvider: preferredProvider,
       })
     : null;
 
@@ -2182,19 +2524,40 @@ async function callAiProvider(params: {
     }
   }
 
-  // Deterministic instant math/equation fast-path (<2ms, 100% exact, zero quota use)
-  if (!imageDataUrl && effectiveMode === 'doubt' && detailLevel === 'fast') {
-    const instantMath = solveQuadraticOrArithmetic(prompt);
+  // Deterministic instant math/equation & complete formula fast-path in Auto mode (<2ms, 100% exact)
+  if (!imageDataUrl && effectiveMode === 'doubt' && preferredProvider === 'auto') {
+    const instantMath = detailLevel === 'fast' ? solveQuadraticOrArithmetic(prompt) : null;
     if (instantMath) {
+      const cleanedMath = cleanAiFormatting(instantMath);
       const provider = 'Saathi Instant Math Engine (0.01s)';
       if (cacheKey) {
-        setAiCache(cacheKey, { reply: instantMath, provider, resolvedMode: effectiveMode });
+        setAiCache(cacheKey, { reply: cleanedMath, provider, resolvedMode: effectiveMode });
       }
       return {
-        reply: instantMath,
+        reply: cleanedMath,
         provider,
         resolvedMode: effectiveMode,
       };
+    }
+
+    const asksFormulaSheet = /(formula|formulas|identity|identities|complete|a to z|all formula|सूत्र|फार्मूला)/i.test(prompt);
+    if (asksFormulaSheet) {
+      const brainPack = findInstantAiBrainPack(prompt);
+      if (brainPack) {
+        const brainText = formatAiBrainPackToText(
+          brainPack,
+          (language === 'hi' || language === 'hinglish' ? language : 'en')
+        );
+        const provider = 'Saathi AI Brain Formula Engine (0.01s)';
+        if (cacheKey) {
+          setAiCache(cacheKey, { reply: brainText, provider, resolvedMode: effectiveMode });
+        }
+        return {
+          reply: brainText,
+          provider,
+          resolvedMode: effectiveMode,
+        };
+      }
     }
   }
 
@@ -2208,11 +2571,29 @@ async function callAiProvider(params: {
     questionCount,
   });
 
-  const geminiKey = process.env.GEMINI_API_KEY?.trim();
-  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  const { geminiKey, openRouterKey } = getServerAiSecrets();
   let lastUpstreamError: { message: string; statusCode: number } | null = null;
 
-  if (geminiKey) {
+  if (preferredProvider === 'gemini' && !geminiKey) {
+    return {
+      reply: '',
+      provider: 'Gemini AI (Secrets)',
+      resolvedMode: effectiveMode,
+      error: 'GEMINI_API_KEY is not set in Settings → Secrets.',
+      statusCode: 400,
+    };
+  }
+  if (preferredProvider === 'openrouter' && !openRouterKey) {
+    return {
+      reply: '',
+      provider: 'OpenRouter AI (Secrets)',
+      resolvedMode: effectiveMode,
+      error: 'OPENROUTER_API_KEY is not set in Settings → Secrets.',
+      statusCode: 400,
+    };
+  }
+
+  if (geminiKey && preferredProvider !== 'openrouter') {
     try {
       const ai = new GoogleGenAI({
         apiKey: geminiKey,
@@ -2245,7 +2626,7 @@ async function callAiProvider(params: {
       } = {
         systemInstruction,
         thinkingConfig: {
-          thinkingLevel: detailLevel === 'ultra' ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW,
+          thinkingLevel: detailLevel === 'ultra' ? ThinkingLevel.MEDIUM : ThinkingLevel.MINIMAL,
         },
       };
 
@@ -2280,7 +2661,7 @@ async function callAiProvider(params: {
         };
       }
 
-      const primaryModel = detailLevel === 'fast' && effectiveMode !== 'mcq' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+      const primaryModel = detailLevel === 'ultra' ? 'gemini-4-hydrogen' : 'gemini-3.1-flash-lite';
       const fallbackModel = primaryModel === 'gemini-3.1-flash-lite' ? 'gemini-4-hydrogen' : 'gemini-3.1-flash-lite';
 
       const buildConfigForModel = (modelName: string) => ({
@@ -2298,22 +2679,28 @@ async function callAiProvider(params: {
       let responseText: string | undefined;
       let lastGeminiErr: unknown = null;
       const modelsToTry = [primaryModel, fallbackModel];
+      const timeoutMs = detailLevel === 'ultra' ? 18000 : 11000;
       for (let i = 0; i < modelsToTry.length; i++) {
         const modelName = modelsToTry[i];
         try {
-          const response = await ai.models.generateContent({
-            model: modelName,
-            contents: { parts },
-            config: buildConfigForModel(modelName),
-          });
+          const response = await withAiTimeout(
+            ai.models.generateContent({
+              model: modelName,
+              contents: { parts },
+              config: buildConfigForModel(modelName),
+            }),
+            timeoutMs,
+            'Gemini AI response timed out on slow connection'
+          );
           responseText = response.text;
           lastGeminiErr = null;
           break;
         } catch (err) {
           lastGeminiErr = err;
           const msg = err instanceof Error ? err.message : String(err);
-          const isTransient = /503|UNAVAILABLE|RESOURCE_EXHAUSTED|429|fetch failed|ETIMEDOUT|ECONNRESET/i.test(msg);
+          const isTransient = /503|UNAVAILABLE|RESOURCE_EXHAUSTED|429|fetch failed|ETIMEDOUT|ECONNRESET|timed out/i.test(msg);
           if (isTransient && i < modelsToTry.length - 1) {
+            await new Promise((r) => setTimeout(r, 350));
             continue;
           }
           throw err;
@@ -2323,7 +2710,7 @@ async function callAiProvider(params: {
 
       if (responseText) {
         const cleaned = effectiveMode === 'mcq' ? responseText : cleanAiFormatting(responseText);
-        const provider = detailLevel === 'fast' ? 'Gemini Flash-Lite (1s Mode)' : 'Gemini 4 Tutor Engine';
+        const provider = detailLevel === 'ultra' ? 'Gemini 4 Master Tutor' : 'Gemini Flash-Lite (1-2s Mode)';
         if (cacheKey) {
           setAiCache(cacheKey, { reply: cleaned, provider, resolvedMode: effectiveMode });
         }
@@ -2368,69 +2755,45 @@ async function callAiProvider(params: {
     }
   }
 
-  if (openRouterKey) {
-    try {
-      const model = imageDataUrl ? 'google/gemini-2.0-flash-001' : 'deepseek/deepseek-chat';
-      const userContent = imageDataUrl
-        ? [
-            {
-              type: 'text',
-              text: `[Class ${classNum} | ${board} | ${subject} | Mode: ${effectiveMode} | Detail: ${detailLevel}] ${
-                prompt || 'Please solve the question shown in this image completely step-by-step.'
-              }`,
-            },
-            { type: 'image_url', image_url: { url: imageDataUrl } },
-          ]
-        : `[Class ${classNum} | ${board} | ${subject} | Mode: ${effectiveMode} | Detail: ${detailLevel}] ${prompt}`;
+  if (openRouterKey && preferredProvider !== 'gemini') {
+    const userContent = imageDataUrl
+      ? [
+          {
+            type: 'text',
+            text: `[Class ${classNum} | ${board} | ${subject} | Mode: ${effectiveMode} | Detail: ${detailLevel}] ${
+              prompt || 'Please solve the question shown in this image completely step-by-step.'
+            }`,
+          },
+          { type: 'image_url', image_url: { url: imageDataUrl } },
+        ]
+      : `[Class ${classNum} | ${board} | ${subject} | Mode: ${effectiveMode} | Detail: ${detailLevel}] ${prompt}`;
 
-      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        signal: AbortSignal.timeout(12000),
-        headers: {
-          Authorization: `Bearer ${openRouterKey}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': process.env.APP_URL || 'http://localhost:3000',
-          'X-Title': 'Educations Saathi',
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: systemInstruction },
-            { role: 'user', content: userContent },
-          ],
-          temperature: 0.3,
-          max_tokens: detailLevel === 'fast' ? 900 : 4096,
-          ...(effectiveMode === 'mcq' ? { response_format: { type: 'json_object' } } : {}),
-        }),
-      });
-      if (resp.ok) {
-        const data = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const content = data.choices?.[0]?.message?.content;
-        if (content) {
-          const cleaned = effectiveMode === 'mcq' ? content : cleanAiFormatting(content);
-          const provider = 'DeepSeek via OpenRouter';
-          if (cacheKey) {
-            setAiCache(cacheKey, { reply: cleaned, provider, resolvedMode: effectiveMode });
-          }
-          return {
-            reply: cleaned,
-            provider,
-            resolvedMode: effectiveMode,
-          };
-        }
-      } else {
-        const errBody = await resp.text().catch(() => '');
-        lastUpstreamError = {
-          message: `OpenRouter API error (${resp.status}). Check OPENROUTER_API_KEY in Settings → Secrets. ${errBody.slice(0, 120)}`.trim(),
-          statusCode: resp.status >= 400 && resp.status < 600 ? resp.status : 502,
-        };
+    const orRes = await callOpenRouterApi({
+      openRouterKey,
+      messages: [
+        { role: 'system', content: systemInstruction },
+        { role: 'user', content: userContent },
+      ],
+      hasImage: Boolean(imageDataUrl),
+      jsonMode: effectiveMode === 'mcq',
+      maxTokens: detailLevel === 'fast' ? 1100 : 4096,
+      timeoutMs: detailLevel === 'ultra' ? 20000 : 12000,
+    });
+
+    if (orRes.content) {
+      const cleaned = effectiveMode === 'mcq' ? orRes.content : cleanAiFormatting(orRes.content);
+      const provider = `OpenRouter (${orRes.modelUsed || 'DeepSeek'})`;
+      if (cacheKey) {
+        setAiCache(cacheKey, { reply: cleaned, provider, resolvedMode: effectiveMode });
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      lastUpstreamError = {
-        message: `OpenRouter network error: ${msg.slice(0, 180)}`,
-        statusCode: 502,
+      return {
+        reply: cleaned,
+        provider,
+        resolvedMode: effectiveMode,
       };
+    }
+    if (orRes.error) {
+      lastUpstreamError = orRes.error;
     }
   }
 
@@ -2445,7 +2808,7 @@ async function callAiProvider(params: {
     };
   }
 
-  const localReply = generateLocalCurriculumReply({
+  const rawLocal = generateLocalCurriculumReply({
     mode: effectiveMode,
     language,
     classNum,
@@ -2455,6 +2818,7 @@ async function callAiProvider(params: {
     detailLevel,
     questionCount,
   });
+  const localReply = effectiveMode === 'mcq' ? rawLocal : cleanAiFormatting(rawLocal);
   const localProvider = 'Doubt Saathi Instant Engine (Free)';
   if (cacheKey) {
     setAiCache(cacheKey, { reply: localReply, provider: localProvider, resolvedMode: effectiveMode });
@@ -2690,8 +3054,9 @@ export function createApiApp(): express.Express {
     next();
   });
 
-  // Public bootstrap payload
+  // Public bootstrap payload (short private cache helps slow rural connections reload cleanly)
   app.get('/api/bootstrap', (_req, res) => {
+    res.setHeader('Cache-Control', 'private, max-age=20');
     res.json({
       upiConfig: store.upiConfig,
       plans: store.plans,
@@ -3044,6 +3409,8 @@ export function createApiApp(): express.Express {
       imageDataUrl = null,
       detailLevel = 'fast',
       questionCount = 10,
+      aiProvider = 'auto',
+      provider = 'auto',
     } = req.body || {};
     const validModes = ['doubt', 'notes', 'mcq', 'study_plan'];
     const validLangs = ['en', 'hi', 'hinglish'];
@@ -3054,6 +3421,7 @@ export function createApiApp(): express.Express {
     const safeSubject = typeof subject === 'string' ? subject.slice(0, 40) : 'Science';
     const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 3000) : '';
     const safeImage = store.featureControls.aiControls.allowImageUpload ? validateImageDataUrl(imageDataUrl) : null;
+    const safeProvider = normalizeAiProvider(aiProvider !== 'auto' ? aiProvider : provider);
     const safeDetailLevel: 'fast' | 'long' | 'ultra' =
       detailLevel === 'ultra' && store.featureControls.aiControls.allowLongNotes
         ? 'ultra'
@@ -3081,6 +3449,7 @@ export function createApiApp(): express.Express {
       imageDataUrl: safeImage,
       detailLevel: safeDetailLevel,
       questionCount: safeQuestionCount,
+      aiProvider: safeProvider,
     });
 
     if (result.error) {
@@ -3118,6 +3487,8 @@ export function createApiApp(): express.Express {
       imageDataUrl = null,
       detailLevel = 'fast',
       questionCount = 10,
+      aiProvider = 'auto',
+      provider = 'auto',
     } = req.body || {};
 
     const validModes = ['doubt', 'notes', 'mcq', 'study_plan'];
@@ -3129,6 +3500,7 @@ export function createApiApp(): express.Express {
     const safeSubject = typeof subject === 'string' ? subject.slice(0, 40) : 'Science';
     const safePrompt = typeof prompt === 'string' ? prompt.slice(0, 3000) : '';
     const safeImage = store.featureControls.aiControls.allowImageUpload ? validateImageDataUrl(imageDataUrl) : null;
+    const safeProvider = normalizeAiProvider(aiProvider !== 'auto' ? aiProvider : provider);
     const safeDetailLevel: 'fast' | 'long' | 'ultra' =
       detailLevel === 'ultra' && store.featureControls.aiControls.allowLongNotes
         ? 'ultra'
@@ -3165,6 +3537,7 @@ export function createApiApp(): express.Express {
           subject: safeSubject,
           prompt: safePrompt,
           questionCount: safeQuestionCount,
+          aiProvider: safeProvider,
         })
       : null;
 
@@ -3184,23 +3557,50 @@ export function createApiApp(): express.Express {
       }
     }
 
-    // Deterministic instant math/equation fast-path (<2ms, 100% exact)
-    if (!safeImage && effectiveMode === 'doubt' && safeDetailLevel === 'fast') {
-      const instantMath = solveQuadraticOrArithmetic(safePrompt);
+    // Deterministic instant math/equation & complete formula fast-path in Auto mode (<2ms, 100% exact)
+    if (!safeImage && effectiveMode === 'doubt' && safeProvider === 'auto') {
+      const instantMath = safeDetailLevel === 'fast' ? solveQuadraticOrArithmetic(safePrompt) : null;
       if (instantMath) {
+        const cleanedMath = cleanAiFormatting(instantMath);
         const provider = 'Saathi Instant Math Engine (0.01s)';
         if (cacheKey) {
-          setAiCache(cacheKey, { reply: instantMath, provider, resolvedMode: effectiveMode });
+          setAiCache(cacheKey, { reply: cleanedMath, provider, resolvedMode: effectiveMode });
         }
-        sendEvent({ chunk: instantMath });
+        sendEvent({ chunk: cleanedMath });
         sendEvent({
           done: true,
           provider,
           resolvedMode: effectiveMode,
+          finalText: cleanedMath,
           elapsedMs: Date.now() - t0,
         });
         res.end();
         return;
+      }
+
+      const asksFormulaSheet = /(formula|formulas|identity|identities|complete|a to z|all formula|सूत्र|फार्मूला)/i.test(safePrompt);
+      if (asksFormulaSheet) {
+        const brainPack = findInstantAiBrainPack(safePrompt);
+        if (brainPack) {
+          const brainText = formatAiBrainPackToText(
+            brainPack,
+            safeLang === 'hi' || safeLang === 'hinglish' ? safeLang : 'en'
+          );
+          const provider = 'Saathi AI Brain Formula Engine (0.01s)';
+          if (cacheKey) {
+            setAiCache(cacheKey, { reply: brainText, provider, resolvedMode: effectiveMode });
+          }
+          sendEvent({ chunk: brainText });
+          sendEvent({
+            done: true,
+            provider,
+            resolvedMode: effectiveMode,
+            finalText: brainText,
+            elapsedMs: Date.now() - t0,
+          });
+          res.end();
+          return;
+        }
       }
     }
 
@@ -3221,11 +3621,21 @@ export function createApiApp(): express.Express {
       questionCount: safeQuestionCount,
     });
 
-    const geminiKey = process.env.GEMINI_API_KEY?.trim();
-    const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+    const { geminiKey, openRouterKey } = getServerAiSecrets();
 
-    if (geminiKey && effectiveMode !== 'mcq') {
-      const primaryStreamModel = safeDetailLevel === 'fast' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+    if (safeProvider === 'gemini' && !geminiKey) {
+      sendEvent({ error: 'GEMINI_API_KEY is not set in Settings → Secrets.' });
+      res.end();
+      return;
+    }
+    if (safeProvider === 'openrouter' && !openRouterKey) {
+      sendEvent({ error: 'OPENROUTER_API_KEY is not set in Settings → Secrets.' });
+      res.end();
+      return;
+    }
+
+    if (geminiKey && safeProvider !== 'openrouter' && effectiveMode !== 'mcq') {
+      const primaryStreamModel = safeDetailLevel === 'ultra' ? 'gemini-4-hydrogen' : 'gemini-3.1-flash-lite';
       const fallbackStreamModel = primaryStreamModel === 'gemini-3.1-flash-lite' ? 'gemini-4-hydrogen' : 'gemini-3.1-flash-lite';
       const streamModels = [primaryStreamModel, fallbackStreamModel];
       const ai = new GoogleGenAI({
@@ -3247,39 +3657,51 @@ export function createApiApp(): express.Express {
         const modelName = streamModels[i];
         let accumulated = '';
         try {
-          const streamResp = await ai.models.generateContentStream({
-            model: modelName,
-            contents: { parts },
-            config: {
-              systemInstruction,
-              thinkingConfig: {
-                thinkingLevel:
-                  modelName === 'gemini-3.1-flash-lite'
-                    ? ThinkingLevel.MINIMAL
-                    : safeDetailLevel === 'ultra'
-                    ? ThinkingLevel.MEDIUM
-                    : ThinkingLevel.LOW,
+          const streamResp = await withAiTimeout(
+            ai.models.generateContentStream({
+              model: modelName,
+              contents: { parts },
+              config: {
+                systemInstruction,
+                thinkingConfig: {
+                  thinkingLevel:
+                    modelName === 'gemini-3.1-flash-lite'
+                      ? ThinkingLevel.MINIMAL
+                      : safeDetailLevel === 'ultra'
+                      ? ThinkingLevel.MEDIUM
+                      : ThinkingLevel.LOW,
+                },
               },
-            },
-          });
+            }),
+            safeDetailLevel === 'ultra' ? 16000 : 8500,
+            'Gemini stream timed out'
+          );
 
           for await (const chunk of streamResp) {
             const txt = chunk.text;
             if (txt) {
               accumulated += txt;
-              sendEvent({ chunk: txt });
+              const liveCleanChunk = txt
+                .replace(/\*+/g, '')
+                .replace(/\/{2,}/g, ' ')
+                .replace(/^[ \t]*#{1,6}[ \t]*/gm, '')
+                .replace(/-{3,}/g, ' ')
+                .replace(/\$\$?/g, '');
+              if (liveCleanChunk) {
+                sendEvent({ chunk: liveCleanChunk });
+              }
             }
           }
 
           if (accumulated.trim()) {
             const cleaned = cleanAiFormatting(accumulated);
-            const provider = safeDetailLevel === 'fast' ? 'Gemini Flash-Lite (Live 1s)' : 'Gemini 4 Live Stream';
+            const providerLabel = safeDetailLevel === 'ultra' ? 'Gemini 4 Master Stream' : 'Gemini Flash-Lite (1-2s Live)';
             if (cacheKey) {
-              setAiCache(cacheKey, { reply: cleaned, provider, resolvedMode: effectiveMode });
+              setAiCache(cacheKey, { reply: cleaned, provider: providerLabel, resolvedMode: effectiveMode });
             }
             sendEvent({
               done: true,
-              provider,
+              provider: providerLabel,
               resolvedMode: effectiveMode,
               finalText: cleaned,
               elapsedMs: Date.now() - t0,
@@ -3293,7 +3715,7 @@ export function createApiApp(): express.Express {
         } catch (err) {
           lastStreamErr = err;
           const msg = err instanceof Error ? err.message : String(err);
-          const isTransient = /503|UNAVAILABLE|RESOURCE_EXHAUSTED|429|fetch failed|ETIMEDOUT|ECONNRESET/i.test(msg);
+          const isTransient = /503|UNAVAILABLE|RESOURCE_EXHAUSTED|429|fetch failed|ETIMEDOUT|ECONNRESET|timed out/i.test(msg);
           if (!accumulated && isTransient && i < streamModels.length - 1) {
             continue;
           }
@@ -3301,7 +3723,7 @@ export function createApiApp(): express.Express {
         }
       }
 
-      if (lastStreamErr && !openRouterKey) {
+      if (lastStreamErr && (!openRouterKey || safeProvider === 'gemini')) {
         const msg = lastStreamErr instanceof Error ? lastStreamErr.message : String(lastStreamErr);
         sendEvent({
           error: /400|API_KEY_INVALID/i.test(msg)
@@ -3313,7 +3735,11 @@ export function createApiApp(): express.Express {
       }
     }
 
-    if (openRouterKey || effectiveMode === 'mcq') {
+    if ((openRouterKey && safeProvider !== 'gemini') || effectiveMode === 'mcq') {
+      const directOrMode: PreferredAiProvider =
+        safeProvider === 'openrouter' || (openRouterKey && safeProvider === 'auto' && effectiveMode !== 'mcq')
+          ? 'openrouter'
+          : safeProvider;
       const result = await callAiProvider({
         mode: safeMode,
         language: safeLang,
@@ -3324,6 +3750,7 @@ export function createApiApp(): express.Express {
         imageDataUrl: safeImage,
         detailLevel: safeDetailLevel,
         questionCount: safeQuestionCount,
+        aiProvider: directOrMode,
       });
       if (result.error) {
         sendEvent({ error: result.error });
@@ -3335,6 +3762,7 @@ export function createApiApp(): express.Express {
         done: true,
         provider: result.provider,
         resolvedMode: result.resolvedMode,
+        finalText: result.reply,
         elapsedMs: Date.now() - t0,
       });
       res.end();
@@ -3342,7 +3770,7 @@ export function createApiApp(): express.Express {
     }
 
     // No external keys configured: instant local arithmetic & NCERT knowledge stream (<5ms)
-    const localReply = generateLocalCurriculumReply({
+    const rawLocal = generateLocalCurriculumReply({
       mode: effectiveMode,
       language: safeLang,
       classNum: safeClass,
@@ -3352,6 +3780,7 @@ export function createApiApp(): express.Express {
       detailLevel: safeDetailLevel,
       questionCount: safeQuestionCount,
     });
+    const localReply = effectiveMode === 'mcq' ? rawLocal : cleanAiFormatting(rawLocal);
     const localProvider = 'Doubt Saathi Instant Engine (Free)';
     if (cacheKey) {
       setAiCache(cacheKey, { reply: localReply, provider: localProvider, resolvedMode: effectiveMode });
@@ -3361,9 +3790,330 @@ export function createApiApp(): express.Express {
       done: true,
       provider: localProvider,
       resolvedMode: effectiveMode,
+      finalText: localReply,
       elapsedMs: Date.now() - t0,
     });
     res.end();
+  });
+
+  // Dedicated AI Brain Endpoint: ~1-Sec Complete Formula Sheets & Scratch Diagrams (Zero markdown clutter)
+  app.post('/api/ai/brain', async (req, res) => {
+    if (store.featureControls.modules.doubtAi === 'disabled') {
+      res.status(403).json({ error: 'AI Brain has been temporarily paused by the Admin.' });
+      return;
+    }
+
+    const {
+      query = '',
+      prompt = '',
+      classNum = 10,
+      board = 'CBSE',
+      subject = 'Mathematics',
+      language = 'en',
+      aiProvider = 'auto',
+      provider = 'auto',
+    } = req.body || {};
+
+    const rawQueryInput = typeof query === 'string' && query.trim() ? query : typeof prompt === 'string' ? prompt : '';
+    const safeQuery = rawQueryInput.trim().slice(0, 600);
+    const safeClass = Math.min(12, Math.max(1, Number(classNum) || 10));
+    const safeBoard = typeof board === 'string' ? board.slice(0, 32) : 'CBSE';
+    const safeSubject = typeof subject === 'string' ? subject.slice(0, 48) : 'Mathematics';
+    const safeLang: 'en' | 'hi' | 'hinglish' =
+      language === 'hi' ? 'hi' : language === 'hinglish' ? 'hinglish' : 'en';
+    const safeProvider = normalizeAiProvider(aiProvider !== 'auto' ? aiProvider : provider);
+
+    if (!safeQuery) {
+      res.status(400).json({ error: 'Please enter a topic, formula request, or diagram name.' });
+      return;
+    }
+
+    const t0 = Date.now();
+    const isHi = safeLang === 'hi';
+    const { geminiKey, openRouterKey } = getServerAiSecrets();
+
+    if (safeProvider === 'gemini' && !geminiKey) {
+      res.status(400).json({ error: 'GEMINI_API_KEY is not configured in Settings → Secrets.' });
+      return;
+    }
+    if (safeProvider === 'openrouter' && !openRouterKey) {
+      res.status(400).json({ error: 'OPENROUTER_API_KEY is not configured in Settings → Secrets.' });
+      return;
+    }
+
+    // 1. Instant <5ms Complete A-to-Z Formula & Scratch Diagram Pack (Auto mode)
+    const pack = safeProvider === 'auto' ? findInstantAiBrainPack(safeQuery) : null;
+    if (pack) {
+      const formulaCount = pack.groups.reduce((acc, g) => acc + g.items.length, 0);
+      res.json({
+        title: isHi ? pack.titleHi : pack.titleEn,
+        summary: stripRawMarkdownSigns(isHi ? pack.summaryHi : pack.summaryEn),
+        groups: pack.groups.map((g) => ({
+          heading: stripRawMarkdownSigns(isHi ? g.headingHi : g.heading),
+          items: g.items.map((it) => stripRawMarkdownSigns(it)),
+        })),
+        examTips: (isHi ? pack.examTipsHi : pack.examTipsEn).map((tip) => stripRawMarkdownSigns(tip)),
+        diagram: pack.diagram,
+        formulaCount,
+        provider: 'Saathi AI Brain (0.01s Complete Pack)',
+        elapsedMs: Date.now() - t0,
+      });
+      return;
+    }
+
+    // 2. Deterministic Math Problem Instant Solver (Auto mode)
+    const mathSolved = safeProvider === 'auto' ? solveQuadraticOrArithmetic(safeQuery) : null;
+    if (mathSolved) {
+      const cleanAnswer = stripRawMarkdownSigns(mathSolved);
+      res.json({
+        title: `Instant Solution: ${safeQuery}`,
+        summary: cleanAnswer,
+        groups: [
+          {
+            heading: isHi ? 'चरणबद्ध हल एवं उत्तर' : 'Step-by-Step Verified Solution',
+            items: cleanAnswer.split('\n').map((l) => l.trim()).filter(Boolean),
+          },
+        ],
+        examTips: [
+          isHi
+            ? 'अंतिम उत्तर को बॉक्स में लिखें और सभी इकाइयों की जांच करें।'
+            : 'Always verify signs and box the final calculated answer.',
+        ],
+        diagram: buildFallbackScratchDiagram(safeQuery, [
+          '1. Read Given Expression',
+          '2. Apply Standard Rule',
+          '3. Simplify Arithmetic',
+          cleanAnswer.split('\n')[0] || '4. Verified Answer',
+        ]),
+        formulaCount: 1,
+        provider: 'Saathi AI Brain Math (0.01s)',
+        elapsedMs: Date.now() - t0,
+      });
+      return;
+    }
+
+    const langInstr =
+      safeLang === 'hi'
+        ? 'Hindi (Devanagari script)'
+        : safeLang === 'hinglish'
+        ? 'Hinglish (clear Hindi in Latin script + English formulas)'
+        : 'English';
+
+    const brainSystemPrompt =
+      'You are Saathi AI Brain. Return strict clean educational JSON matching {"title": string, "summary": string, "groups": [{"heading": string, "items": string[]}], "examTips": string[], "diagramTitle": string, "diagramNodes": string[]} without ANY markdown asterisks (*, **, ***), slashes (////), dashes (---), hashes (###), or $ LaTeX symbols. Use Unicode math symbols (×, ÷, √, ², ³, π, θ, →, Δ, Ω, ±, ≈).';
+    const brainUserPrompt = `Student Request [Class ${safeClass} | ${safeBoard} | ${safeSubject} | Language: ${langInstr}]:\n"${safeQuery}"\n\nIf the student asks for complete formulas on a chapter or topic, list EVERY essential formula completely without skipping any. Also provide 4 short labeled node steps for a scratch study diagram.`;
+
+    const sendParsedBrainJson = (rawText: string, providerLabel: string) => {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText) as {
+        title?: string;
+        summary?: string;
+        groups?: Array<{ heading?: string; items?: string[] }>;
+        examTips?: string[];
+        diagramTitle?: string;
+        diagramNodes?: string[];
+      };
+      const cleanGroups = (parsed.groups || []).map((g) => ({
+        heading: stripRawMarkdownSigns(g.heading || 'Key Concepts & Formulas'),
+        items: (g.items || []).map((it) => stripRawMarkdownSigns(it)).filter(Boolean),
+      }));
+      const formulaCount = cleanGroups.reduce((acc, g) => acc + g.items.length, 0);
+      res.json({
+        title: stripRawMarkdownSigns(parsed.title || safeQuery),
+        summary: stripRawMarkdownSigns(parsed.summary || ''),
+        groups: cleanGroups,
+        examTips: (parsed.examTips || []).map((t) => stripRawMarkdownSigns(t)).filter(Boolean),
+        diagram: buildFallbackScratchDiagram(
+          parsed.diagramTitle || safeQuery,
+          parsed.diagramNodes || []
+        ),
+        formulaCount,
+        provider: providerLabel,
+        elapsedMs: Date.now() - t0,
+      });
+    };
+
+    let lastBrainError: { message: string; statusCode: number } | null = null;
+
+    // 3. Fast Live Gemini AI Brain (Secrets GEMINI_API_KEY)
+    if (geminiKey && safeProvider !== 'openrouter') {
+      try {
+        const ai = new GoogleGenAI({
+          apiKey: geminiKey,
+          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+        });
+        const brainModels = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'];
+        for (let i = 0; i < brainModels.length; i++) {
+          const modelName = brainModels[i];
+          try {
+            const resp = await withAiTimeout(
+              ai.models.generateContent({
+                model: modelName,
+                contents: brainUserPrompt,
+                config: {
+                  systemInstruction: brainSystemPrompt,
+                  thinkingConfig: {
+                    thinkingLevel: modelName === 'gemini-3.1-flash-lite' ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW,
+                  },
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                      groups: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            heading: { type: Type.STRING },
+                            items: { type: Type.ARRAY, items: { type: Type.STRING } },
+                          },
+                          required: ['heading', 'items'],
+                        },
+                      },
+                      examTips: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      diagramTitle: { type: Type.STRING },
+                      diagramNodes: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['title', 'summary', 'groups', 'examTips', 'diagramTitle', 'diagramNodes'],
+                  },
+                },
+              }),
+              8500,
+              'AI Brain timed out'
+            );
+
+            if (resp.text) {
+              sendParsedBrainJson(
+                resp.text,
+                modelName === 'gemini-4-hydrogen'
+                  ? 'Saathi AI Brain · Gemini 4 (Secrets)'
+                  : 'Saathi AI Brain · Gemini Flash-Lite (Secrets)'
+              );
+              return;
+            }
+          } catch (innerErr) {
+            const msg = innerErr instanceof Error ? innerErr.message : String(innerErr);
+            const transient = /503|UNAVAILABLE|429|RESOURCE_EXHAUSTED|timed out/i.test(msg);
+            if (transient && i < brainModels.length - 1) continue;
+            throw innerErr;
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        lastBrainError = {
+          message: `Gemini AI Brain error: ${msg.slice(0, 180)}`,
+          statusCode: /400|API_KEY_INVALID/i.test(msg) ? 400 : /403|PERMISSION_DENIED/i.test(msg) ? 403 : 502,
+        };
+      }
+    }
+
+    // 4. OpenRouter AI Brain (Secrets OPENROUTER_API_KEY — primary when selected or automatic failover)
+    if (openRouterKey && safeProvider !== 'gemini') {
+      try {
+        const orRes = await callOpenRouterApi({
+          openRouterKey,
+          messages: [
+            { role: 'system', content: brainSystemPrompt },
+            { role: 'user', content: brainUserPrompt },
+          ],
+          jsonMode: true,
+          maxTokens: 2048,
+          timeoutMs: 12000,
+        });
+        if (orRes.content) {
+          sendParsedBrainJson(
+            orRes.content,
+            `Saathi AI Brain · OpenRouter (${orRes.modelUsed || 'DeepSeek'})`
+          );
+          return;
+        }
+        if (orRes.error) {
+          lastBrainError = orRes.error;
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        lastBrainError = { message: `OpenRouter AI Brain error: ${msg.slice(0, 180)}`, statusCode: 502 };
+      }
+    }
+
+    if (safeProvider !== 'auto' && lastBrainError) {
+      res.status(lastBrainError.statusCode).json({ error: lastBrainError.message });
+      return;
+    }
+
+    // 4. Deterministic Local Topic Knowledge Fallback (0.01s, zero clutter)
+    const topicMatch = findMatchingTopic(safeQuery);
+    if (topicMatch) {
+      const items = [
+        ...topicMatch.formulas.map((f) => stripRawMarkdownSigns(f)),
+        ...(isHi ? topicMatch.pointsHi : topicMatch.pointsEn).map((p) => stripRawMarkdownSigns(p)),
+      ];
+      res.json({
+        title: stripRawMarkdownSigns(isHi ? topicMatch.titleHi : topicMatch.titleEn),
+        summary: stripRawMarkdownSigns(isHi ? topicMatch.summaryHi : topicMatch.summaryEn),
+        groups: [
+          {
+            heading: isHi ? 'मुख्य सूत्र एवं नियम' : 'Core Formulas & Principles',
+            items,
+          },
+        ],
+        examTips: (isHi ? topicMatch.questionsHi : topicMatch.questionsEn).map((q) => stripRawMarkdownSigns(q)),
+        diagram: buildFallbackScratchDiagram(
+          isHi ? topicMatch.titleHi : topicMatch.titleEn,
+          [
+            topicMatch.formulas[0] || 'Core Definition',
+            topicMatch.formulas[1] || 'Primary Law',
+            'Step-by-Step Working',
+            'SI Unit & Board Answer',
+          ]
+        ),
+        formulaCount: topicMatch.formulas.length,
+        provider: 'Saathi AI Brain Instant Engine',
+        elapsedMs: Date.now() - t0,
+      });
+      return;
+    }
+
+    res.json({
+      title: stripRawMarkdownSigns(`${safeQuery} — Class ${safeClass} Concept Guide`),
+      summary: stripRawMarkdownSigns(
+        isHi
+          ? `${safeQuery} (${safeSubject}, कक्षा ${safeClass} ${safeBoard}) की मुख्य संरचना, सिद्धांत और परीक्षा उत्तर रूपरेखा नीचे दी गई है।`
+          : `Structured Class ${safeClass} (${safeBoard} · ${safeSubject}) breakdown and visual concept map for ${safeQuery}.`
+      ),
+      groups: [
+        {
+          heading: isHi ? '1. परीक्षा उपयोगी सूत्र व चरण' : '1. Structured Concept & Answer Framework',
+          items: [
+            isHi
+              ? `परिभाषा: ${safeQuery} का सटीक NCERT सिद्धांत व मुख्य शर्तें स्पष्ट करें।`
+              : `Definition: State the textbook definition and conditions governing ${safeQuery}.`,
+            isHi
+              ? 'मुख्य सूत्र: प्रत्येक प्रतीक का अर्थ एवं मानक SI मात्रक लिखें।'
+              : 'Core Relation / Rule: Write every variable clearly with standard SI units.',
+            isHi
+              ? 'उदाहरण व आरेख: नामांकित स्क्रैच आरेख और एक हल किया उदाहरण शामिल करें।'
+              : 'Worked Application: Pair with the labeled scratch diagram and one step-by-step example.',
+          ],
+        },
+      ],
+      examTips: [
+        isHi
+          ? 'संपूर्ण कस्टम उत्तर के लिए Settings → Secrets में GEMINI_API_KEY सक्रिय रखें।'
+          : 'Write definition, governing law, labeled diagram, and SI unit for full board marks.',
+      ],
+      diagram: buildFallbackScratchDiagram(safeQuery, [
+        '1. Core Principle',
+        '2. Key Formula / Rule',
+        '3. Visual Derivation',
+        '4. Exam Problem Check',
+      ]),
+      formulaCount: 3,
+      provider: 'Saathi AI Brain Instant Engine',
+      elapsedMs: Date.now() - t0,
+    });
   });
 
   // Private WhatsApp Support Ticket + Hidden Server-Side Redirect (number never exposed in client bundle or HTML)
@@ -4931,10 +5681,51 @@ export function createApiApp(): express.Express {
         ? 'Respond in simple Hinglish (easy Hindi + English academic terms).'
         : 'Respond in clear, simple English suitable for school students.';
 
-    const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    const { geminiKey, openRouterKey } = getServerAiSecrets();
 
     let payload: Record<string, unknown> | null = null;
     let provider = 'Educations Saathi Curriculum Engine';
+    let prompt = '';
+    if (featureType === 'question_paper') {
+      prompt = `${langInstruction}
+Generate a structured ${safeBoard} Class ${safeClass} ${safeSubject} Question Paper for Chapter "${safeChapter}".
+Total Marks: ${totalMarks}, Duration: ${durationMins} mins, Question Type: ${questionType}, Difficulty: ${safeDiff}.
+Return JSON strictly with keys: title, instructions (string[]), sections (array of { name, questionType, marksPerQuestion, questions: [{ qNumber, question, marks, options (optional string[]), answerKey, explanation }] }).`;
+    } else if (featureType === 'flashcards') {
+      prompt = `${langInstruction}
+Create 6 high-yield flashcards for ${safeBoard} Class ${safeClass} ${safeSubject}, Chapter "${safeChapter}"${sourceText ? ` using notes: ${String(sourceText).slice(0, 1200)}` : ''}.
+Return JSON strictly with keys: cards (array of { id, cardType ('Q&A'|'Definition'|'Formula'|'Fact'), front, back, memoryTip }).`;
+    } else if (featureType === 'chapter_summary') {
+      prompt = `${langInstruction}
+Create complete revision notes for ${safeBoard} Class ${safeClass} ${safeSubject}, Chapter "${safeChapter}".
+Return JSON strictly with keys: shortSummary (string), detailedSummary (string), definitions (array of { term, meaning }), keyPoints (string[]), importantFormulas (string[]), quickRevisionChecklist (string[]).`;
+    } else if (featureType === 'concept_simplifier') {
+      prompt = `${langInstruction}
+Explain "${safeChapter}" for a Class ${safeClass} (${safeBoard} ${safeSubject}) student in ultra-simple language.
+Return JSON strictly with keys: simpleSummary (string), everydayComparison (string), stepByStep (string[]), checkQuestion (string), checkAnswer (string).`;
+    } else if (featureType === 'diagram_explainer') {
+      prompt = `${langInstruction}
+Explain the educational diagram for "${safeChapter}" (${safeBoard} Class ${safeClass} ${safeSubject}).
+Return JSON strictly with keys: diagramTitle (string), parts (array of { label, role }), stepByStepProcess (string[]), relatedConcepts (string[]), examTip (string).`;
+    } else if (featureType === 'answer_evaluation') {
+      prompt = `${langInstruction}
+Evaluate a Class ${safeClass} ${safeBoard} ${safeSubject} student answer honestly and constructively.
+Question: ${String(questionText || safeChapter).slice(0, 600)}
+Student Answer: ${String(studentAnswer).slice(0, 2000)}
+Return JSON strictly with keys: estimatedScoreOutOf10 (number), relevanceFeedback (string), keyPointsCovered (string[]), missingPoints (string[]), structureAndGrammarFeedback (string), modelAnswer (string), disclaimer (string stating AI evaluation is a learning aid and important answers should be verified with a teacher).`;
+    } else if (featureType === 'vocab_builder') {
+      prompt = `${langInstruction}
+Teach vocabulary word "${String(word).slice(0, 60)}" for Class ${safeClass} students in Hindi and English.
+Return JSON strictly with keys: word (string), pronunciation (string), meaningEn (string), meaningHi (string), exampleSentences (string[]), synonyms (string[]), antonyms (string[]), quizQuestion (string), quizOptions (string[]), correctIndex (number).`;
+    } else if (featureType === 'examples_lab') {
+      prompt = `${langInstruction}
+Explain "${safeChapter}" (${safeSubject}, Class ${safeClass}) through multiple examples.
+Return JSON strictly with keys: simpleExamples (array of { title, explanation }), realLifeApplications (string[]), solvedProblems (array of { problem, steps: string[], answer }), practiceQuestion (string), practiceAnswer (string), commonMistakes (string[]).`;
+    } else {
+      prompt = `${langInstruction}
+Answer as an age-appropriate friendly AI Voice Tutor for Class ${safeClass} (${safeBoard} ${safeSubject}) about "${String(questionText || safeChapter).slice(0, 500)}".
+Return JSON strictly with keys: spokenAnswer (string, natural concise sentences ready for speech synthesis), keyTakeaways (string[]), followUpQuestion (string).`;
+    }
 
     if (geminiKey) {
       try {
@@ -4942,48 +5733,6 @@ export function createApiApp(): express.Express {
           apiKey: geminiKey,
           httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
         });
-        let prompt = '';
-        if (featureType === 'question_paper') {
-          prompt = `${langInstruction}
-Generate a structured ${safeBoard} Class ${safeClass} ${safeSubject} Question Paper for Chapter "${safeChapter}".
-Total Marks: ${totalMarks}, Duration: ${durationMins} mins, Question Type: ${questionType}, Difficulty: ${safeDiff}.
-Return JSON strictly with keys: title, instructions (string[]), sections (array of { name, questionType, marksPerQuestion, questions: [{ qNumber, question, marks, options (optional string[]), answerKey, explanation }] }).`;
-        } else if (featureType === 'flashcards') {
-          prompt = `${langInstruction}
-Create 6 high-yield flashcards for ${safeBoard} Class ${safeClass} ${safeSubject}, Chapter "${safeChapter}"${sourceText ? ` using notes: ${String(sourceText).slice(0, 1200)}` : ''}.
-Return JSON strictly with keys: cards (array of { id, cardType ('Q&A'|'Definition'|'Formula'|'Fact'), front, back, memoryTip }).`;
-        } else if (featureType === 'chapter_summary') {
-          prompt = `${langInstruction}
-Create complete revision notes for ${safeBoard} Class ${safeClass} ${safeSubject}, Chapter "${safeChapter}".
-Return JSON strictly with keys: shortSummary (string), detailedSummary (string), definitions (array of { term, meaning }), keyPoints (string[]), importantFormulas (string[]), quickRevisionChecklist (string[]).`;
-        } else if (featureType === 'concept_simplifier') {
-          prompt = `${langInstruction}
-Explain "${safeChapter}" for a Class ${safeClass} (${safeBoard} ${safeSubject}) student in ultra-simple language.
-Return JSON strictly with keys: simpleSummary (string), everydayComparison (string), stepByStep (string[]), checkQuestion (string), checkAnswer (string).`;
-        } else if (featureType === 'diagram_explainer') {
-          prompt = `${langInstruction}
-Explain the educational diagram for "${safeChapter}" (${safeBoard} Class ${safeClass} ${safeSubject}).
-Return JSON strictly with keys: diagramTitle (string), parts (array of { label, role }), stepByStepProcess (string[]), relatedConcepts (string[]), examTip (string).`;
-        } else if (featureType === 'answer_evaluation') {
-          prompt = `${langInstruction}
-Evaluate a Class ${safeClass} ${safeBoard} ${safeSubject} student answer honestly and constructively.
-Question: ${String(questionText || safeChapter).slice(0, 600)}
-Student Answer: ${String(studentAnswer).slice(0, 2000)}
-Return JSON strictly with keys: estimatedScoreOutOf10 (number), relevanceFeedback (string), keyPointsCovered (string[]), missingPoints (string[]), structureAndGrammarFeedback (string), modelAnswer (string), disclaimer (string stating AI evaluation is a learning aid and important answers should be verified with a teacher).`;
-        } else if (featureType === 'vocab_builder') {
-          prompt = `${langInstruction}
-Teach vocabulary word "${String(word).slice(0, 60)}" for Class ${safeClass} students in Hindi and English.
-Return JSON strictly with keys: word (string), pronunciation (string), meaningEn (string), meaningHi (string), exampleSentences (string[]), synonyms (string[]), antonyms (string[]), quizQuestion (string), quizOptions (string[]), correctIndex (number).`;
-        } else if (featureType === 'examples_lab') {
-          prompt = `${langInstruction}
-Explain "${safeChapter}" (${safeSubject}, Class ${safeClass}) through multiple examples.
-Return JSON strictly with keys: simpleExamples (array of { title, explanation }), realLifeApplications (string[]), solvedProblems (array of { problem, steps: string[], answer }), practiceQuestion (string), practiceAnswer (string), commonMistakes (string[]).`;
-        } else {
-          prompt = `${langInstruction}
-Answer as an age-appropriate friendly AI Voice Tutor for Class ${safeClass} (${safeBoard} ${safeSubject}) about "${String(questionText || safeChapter).slice(0, 500)}".
-Return JSON strictly with keys: spokenAnswer (string, natural concise sentences ready for speech synthesis), keyTakeaways (string[]), followUpQuestion (string).`;
-        }
-
         const resp = await ai.models.generateContent({
           model: 'gemini-3.1-flash-lite',
           contents: prompt,
@@ -4999,10 +5748,32 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        if (/400|API_KEY_INVALID/i.test(msg)) {
-          res.status(502).json({ error: 'Gemini API key appears invalid. Using verified syllabus mode is blocked until key is fixed.' });
+        if (/400|API_KEY_INVALID/i.test(msg) && !openRouterKey) {
+          res.status(502).json({ error: 'Gemini API key appears invalid. Please check GEMINI_API_KEY in Settings → Secrets.' });
           return;
         }
+      }
+    }
+
+    if (!payload && openRouterKey) {
+      try {
+        const orRes = await callOpenRouterApi({
+          openRouterKey,
+          messages: [
+            { role: 'system', content: 'Return strict valid JSON matching the exact schema requested by the user.' },
+            { role: 'user', content: prompt },
+          ],
+          jsonMode: true,
+          maxTokens: 2048,
+          timeoutMs: 12000,
+        });
+        if (orRes.content) {
+          const jsonMatch = orRes.content.match(/\{[\s\S]*\}/);
+          payload = JSON.parse(jsonMatch ? jsonMatch[0] : orRes.content) as Record<string, unknown>;
+          provider = `OpenRouter (${orRes.modelUsed || 'DeepSeek'})`;
+        }
+      } catch {
+        // Fall through to structured local NCERT pack
       }
     }
 
@@ -5235,7 +6006,7 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
     res
       .type('application/xml')
       .send(
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${baseUrl}/</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>${baseUrl}/about</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n  <url>\n    <loc>${baseUrl}/formulas</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n</urlset>\n`
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${baseUrl}/</loc>\n    <lastmod>2026-12-02</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>${baseUrl}/about-founder</loc>\n    <lastmod>2026-12-02</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.9</priority>\n  </url>\n  <url>\n    <loc>${baseUrl}/about</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>${baseUrl}/formulas</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n</urlset>\n`
       );
   });
 
@@ -5256,10 +6027,28 @@ async function startServer() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+    app.get(['/about-founder', '/about-founder/'], async (req, res, next) => {
+      try {
+        const htmlPath = path.resolve(process.cwd(), 'about-founder', 'index.html');
+        const template = fs.readFileSync(htmlPath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(transformed);
+      } catch (err) {
+        next(err);
+      }
+    });
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
+    app.get(['/about-founder', '/about-founder/'], (_req, res) => {
+      const founderHtml = path.resolve(distPath, 'about-founder', 'index.html');
+      if (fs.existsSync(founderHtml)) {
+        res.sendFile(founderHtml);
+        return;
+      }
+      res.sendFile(path.resolve(distPath, 'index.html'));
+    });
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));
     });
