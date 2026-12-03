@@ -195,9 +195,9 @@ const FOUNDER_ABOUT_SEO = {
 };
 
 const HOME_SEO = {
-  title: 'EDUCATIONSSAATHI | EDUPLAY PREMIUM — Online Learning for Classes 1–12',
+  title: 'EDUCATIONSSAATHI | EDUPLAY PREMIUM — Classes 1–12 Learning',
   description:
-    'EDUCATIONSSAATHI / EDUPLAY PREMIUM is an educational platform founded by Abhishek Yadav to provide affordable and accessible online learning resources, study notes, quizzes, MCQs, formulas, and interactive tools for Class 1 to Class 12 students.',
+    'EDUCATIONSSAATHI / EDUPLAY PREMIUM offers Class 1–12 NCERT notes, PYQs, MCQs, formulas, and AI doubt solving in Hindi and English.',
   canonical: 'https://educationssaathi.vercel.app/',
 };
 
@@ -1129,7 +1129,6 @@ export default function App() {
           setAdminSession(session);
           setActiveTab('admin');
         }}
-        onOpenFounderAbout={() => navigateToPath('/about-founder')}
       />
     );
   }
@@ -2074,18 +2073,6 @@ export default function App() {
           <span className="font-semibold text-slate-600 dark:text-slate-300">Official Channels:</span>
           <SocialLinksBar variant="compact" />
         </div>
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/70 flex items-center justify-between">
-          <a
-            href="/about-founder"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateToPath('/about-founder');
-            }}
-            className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
-          >
-            About
-          </a>
-        </div>
       </footer>
 
       <SupportModal
@@ -2124,19 +2111,6 @@ export default function App() {
               <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 <p>
                   <strong>EDUCATIONSSAATHI / EDUPLAY PREMIUM</strong> empowers students across Class 1 to 12 in English, Hindi, and Hinglish across CBSE, Bihar Board, Jharkhand Board (JAC), ICSE, UP, MP, Rajasthan &amp; Maharashtra Boards with Doubt Saathi AI, 30 Advanced Learning Features, Class 1–12 A–Z Formula Vault, Notes, 10-Year PYQs &amp; direct UPI access.
-                </p>
-                <p>
-                  <a
-                    href="/about-founder"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setInfoModal(null);
-                      navigateToPath('/about-founder');
-                    }}
-                    className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                  >
-                    Read About the Founder (Abhishek Yadav) →
-                  </a>
                 </p>
               </div>
             )}

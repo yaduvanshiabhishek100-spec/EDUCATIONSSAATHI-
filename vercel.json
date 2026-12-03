@@ -18,7 +18,7 @@
       "destination": "/about-founder/index.html"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|about-founder(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|google[a-zA-Z0-9]+\\.html).*)",
+      "source": "/((?!api/|assets/|src/assets/|about-founder(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
       "destination": "/index.html"
     }
   ]

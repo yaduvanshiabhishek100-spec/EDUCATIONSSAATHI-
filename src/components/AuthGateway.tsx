@@ -22,7 +22,6 @@ interface AuthGatewayProps {
   onChangeScreenTheme?: (themeId: string) => void;
   onGoogleLoginComplete: () => void;
   onAdminLoginSuccess: (session: { token: string; role: string; userId: string }) => void;
-  onOpenFounderAbout?: () => void;
 }
 
 export const AuthGateway: React.FC<AuthGatewayProps> = ({
@@ -32,7 +31,6 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
   onChangeScreenTheme,
   onGoogleLoginComplete,
   onAdminLoginSuccess,
-  onOpenFounderAbout,
 }) => {
   const activeScreenTheme = getScreenTheme(screenThemeId);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -417,23 +415,9 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
         </section>
       </div>
 
-      {/* Footer with Official Social Links & Small Public Founder Link */}
-      <footer className="max-w-6xl w-full mx-auto pt-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+      {/* Footer */}
+      <footer className="max-w-6xl w-full mx-auto pt-8 text-center text-xs text-slate-500 dark:text-slate-400">
         <p>© {new Date().getFullYear()} Educations Saathi / EduPlay Premium · Secured Student Google Auth &amp; Admin Login Portal</p>
-        <div className="pt-1 flex items-center justify-center gap-4">
-          <a
-            href="/about-founder"
-            onClick={(e) => {
-              if (onOpenFounderAbout) {
-                e.preventDefault();
-                onOpenFounderAbout();
-              }
-            }}
-            className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline"
-          >
-            About
-          </a>
-        </div>
       </footer>
     </div>
   );

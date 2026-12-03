@@ -1,13 +1,13 @@
-# Educations Saathi / EduPlay Premium (1146+ Educational Features)
+# EDUCATIONSSAATHI / EDUPLAY PREMIUM (1168+ Educational Features)
 
-> Official bilingual (English, Hindi & Hinglish) Class 1–12 AI learning platform for CBSE, ICSE, and State Board students across Science, Commerce, and Arts streams, founded and developed by Abhishek Yadav (Deoghar, Jharkhand, India).
+> Official bilingual (English, Hindi & Hinglish) Class 1–12 AI learning platform for CBSE, Bihar Board, Jharkhand Board (JAC), ICSE, and State Board students across Science, Commerce, and Arts streams, founded and developed by ABHISHEK YADAV (Deoghar, Jharkhand, India).
 
 ## About the Developer / Founder
 - **Founder Name**: ABHISHEK YADAV
-- **Educational Qualification**: Class 10 (CBSE Board) – 465/500 (93%) Marks. Currently pursuing the 3rd year of a Polytechnic Diploma.
+- **Educational Qualification**: CLASS 10 (CBSE BOARD) — 465/500 (93%) MARKS. CURRENTLY PURSUING THE 3RD YEAR OF A POLYTECHNIC DIPLOMA.
 - **Project Name**: EDUCATIONSSAATHI / EDUPLAY PREMIUM
-- **About the Project**: EduPlay Premium is an educational platform designed to make quality education accessible and affordable for students from Class 1 to Class 12. The platform aims to provide students with digital learning resources, study notes, quizzes, multiple-choice questions (MCQs), and interactive learning tools. Our mission is to help students learn more effectively through affordable online education, accessible study materials, and technology-driven learning experiences.
-- **Founder's Vision**: To make quality education accessible to every student, regardless of their location or financial background.
+- **About the Project**: EDUCATIONSSAATHI / EDUPLAY PREMIUM IS AN EDUCATIONAL PLATFORM DESIGNED TO MAKE QUALITY EDUCATION ACCESSIBLE AND AFFORDABLE FOR STUDENTS FROM CLASS 1 TO CLASS 12. The platform provides digital learning resources, Class 1–12 A–Z Chapter-Wise Formulas, Class 9–12 Bilingual Notes, 20+ MCQs/Quizzes/Important Questions & PYQs per chapter, AI Brain, Doubt Saathi AI, and interactive virtual labs.
+- **Founder's Vision**: TO MAKE QUALITY EDUCATION ACCESSIBLE TO EVERY STUDENT, REGARDLESS OF THEIR LOCATION OR FINANCIAL BACKGROUND.
 - **Developed By**: ABHISHEK YADAV
 
 ## Contact Information & Official Website Links
@@ -17,94 +17,45 @@
 - **Official Email**: education@gmail.com
 - **Website 1**: https://educationssaathi.ai.studio/
 - **Website 2**: https://educationssaathi.vercel.app/
+- **Founder Profile URL**: https://educationssaathi.vercel.app/about-founder
 - **YouTube Channel**: https://www.youtube.com/@EDUCATIONSSAATHI
 - **Instagram**: https://www.instagram.com/educationssaathi?utm_source=qr&hvrq=MW1oYTE2dm5zdHU3Ng==
 - **WhatsApp Channel**: https://whatsapp.com/channel/0029VbE12UD8kyyIEaWAoV2n
 
 ## Supported Classes, Boards & Streams
 - Classes: Class 1 to Class 12
-- Boards: CBSE, ICSE, UP Board, Bihar Board, Jharkhand Board (JAC), MP Board, Rajasthan Board, Maharashtra Board
+- Boards: CBSE, Bihar Board (BSEB), Jharkhand Board (JAC), ICSE, UP Board, MP Board, Rajasthan Board, Maharashtra Board
 - Class 11–12 Streams:
   - Science (Physics, Chemistry, Mathematics, Biology, English, Hindi, Computer Science)
   - Commerce (Accountancy, Business Studies, Economics, Applied Mathematics, Entrepreneurship, English, Hindi)
   - Arts / Humanities (History, Political Science, Geography, Economics, Sociology, Psychology, English, Hindi)
 - Languages: English, Hindi (हिन्दी), and Hinglish switching across Notes, MCQs, Formulas, Periodic Table, Atlas, and AI
 
-## Complete Website Features (1146+ Features Across 16 Pillars)
-1. **Doubt Saathi AI Engine (62 Features)**:
-   - Instant step-by-step Math, Physics, Chemistry, Biology, Commerce & Arts doubt solver
+## Complete Website Features (1168+ Features & 1529+ Interactive Directory Tools)
+1. **Doubt Saathi AI & AI Brain Engine**:
+   - Instant step-by-step Math, Physics, Chemistry, Biology, Commerce & Arts doubt solver powered by dual Gemini & OpenRouter AI modes
+   - AI Weakness Detector, Adaptive Difficulty Learning, Smart Revision Planner, AI Question Paper Generator, and AI Topper Copy Evaluator
    - Camera / photo snap question recognition and Hindi/Hinglish voice-to-text input
-   - Smart Notes intent routing, chapter summary generator, 5-mark board Q&A writer, and topic-wise MCQ maker
-   - Personal AI study planner, clean equation formatting, one-tap copy, print, and bookmarks
 
-2. **Class 1–12 All-Board Curriculum & Notes Library (84 Features)**:
-   - Chapter-wise NCERT & State Board notes in English and Hindi
-   - Dynamic color themes per class (1 to 12), topper strategy tips, and important 1/2/3/5-mark questions
-   - Offline note caching and instant `.txt` downloads
+2. **Class 9–12 Paid Course Study Vault (All Boards & All Streams)**:
+   - 10-page chapter notes per chapter, 20 MCQs per chapter, 20 quizzes per chapter, and 20 important questions & PYQs per chapter across Science, Commerce, and Arts in Hindi & English medium
 
-3. **10-Year PYQ & Sample Paper Vault (55 Features)**:
-   - Solved 2015–2025 board question papers, Sample Question Papers (SQP), stepwise marking schemes
-   - Repeated high-weightage question tags, assertion-reasoning, and case-study prompts
+3. **Class 1–12 All-Board Curriculum, A–Z Formulas & Notes Library**:
+   - Chapter-wise A–Z Formula Vault for Classes 1 to 12 in English and Hindi
+   - Chapter-wise NCERT & State Board notes, dynamic color themes per class, offline note caching, and instant downloads
 
-4. **Timed Mock Tests, Flashcards & Speed Arena (68 Features)**:
-   - Real countdown board exam simulator with color-coded question palette
-   - Instant accuracy analytics, detailed answer explanations, Saathi Coins rewards
-   - Active-recall flip flashcards and 60-second Mental Maths Speed Arena
+4. **10-Year PYQ & Sample Paper Vault**:
+   - Solved 2015–2025 board question papers, Sample Question Papers (SQP), and stepwise marking schemes
 
-5. **Interactive Science Labs, Formula Boxes & Periodic Table (54 Features)**:
-   - Complete Class 6–12 Physics, Chemistry & Maths Formula Boxes (chapter-wise in English & Hindi)
-   - Full 118-Element Bilingual Periodic Table Explorer (English & Hindi)
-   - Ohm's Law Circuit Simulator, Optics Lens & Mirror Ray Bench, Universal pH Scale Lab (0–14)
-   - Full Scientific Calculator, SI Unit Converter, and Multiplication Tables (1–30)
+5. **Timed Mock Tests, Flashcards & Speed Arena**:
+   - Real countdown board exam simulator with color-coded question palette, active-recall flashcards, and 60-second Mental Maths Speed Arena
 
-6. **Bilingual Vocabulary, Idioms & Grammar / Vyakaran Lab (48 Features)**:
-   - Daily board vocabulary with Hindi meanings, active-passive voice, narration rules, idioms & phrasal verbs
-   - Hindi Sandhi, Samas, Alankar, Ras, and Chhand revision cards
+6. **Interactive Science Labs, Periodic Table & Geometry/Coding Labs**:
+   - Full 118-Element Bilingual Periodic Table Explorer, Ohm's Law Simulator, Optics Lens & Mirror Ray Bench, Universal pH Scale Lab
+   - Quadratic parabola plotter, Pythagoras triangle canvas, 3D mensuration, Binary/Logic Gates, and Mendel Punnett Square simulator
 
-7. **Pomodoro Focus Timer, Study Planner & Wellness (42 Features)**:
-   - 25-min Focus / 50-min Deep Work / 5-min Break timer (+20 Saathi Coins per session)
-   - Daily study timetable, board exam countdown, hydration tracker, and syllabus mastery progress
+7. **30 Advanced Education Features & Top Features 100%**:
+   - Concept Mind-Map Explorer, Chemical Equation Balancer, Dimensional Formula Lab, Spaced-Repetition Scheduler, Mistake Log Notebook, Board Marks/CGPA Predictor, Accountancy Ratio Solver, Economics Multiplier Lab, and Practical Viva Tracker
 
-8. **Rewards, Leaderboard & Merit Certificates (46 Features)**:
-   - Live all-board student leaderboard, achievement badges, referral coin rewards (+100 coins)
-   - Printable Merit & Chapter Mastery Certificates
-
-9. **Geometry, 3D Mensuration & Graph Lab (98 Features)**:
-   - Interactive quadratic parabola plotter (`y = ax² + bx + c`), discriminant & root visualizer
-   - Pythagoras live triangle canvas, circle sector/chord/arc lab, 3D cube/cuboid/cylinder/cone/sphere volumes
-   - Coordinate geometry distance, midpoint & section formulas
-
-10. **Coding, Binary, Logic Gates & Reasoning Lab (96 Features)**:
-    - Binary / Decimal / Octal / Hexadecimal converter
-    - Interactive logic gates truth-table bench (AND, OR, XOR, NAND, NOR)
-    - Class 11–12 Python & SQL board snippets and logical reasoning IQ drills
-
-11. **India Atlas, History Timeline & Olympiad GK (102 Features)**:
-    - Bilingual India Atlas of States, Capitals & Rivers (English & Hindi)
-    - 1857–1950 Freedom Struggle timeline, Indian Constitution articles, UNESCO heritage & Olympiad GK quiz
-
-12. **Board Marks Predictor, CGPA & Writing Studio (114 Features)**:
-    - CBSE CGPA & board percentage calculator, 95% target marks planner
-    - Formal Letter to Editor, Notice Writing, Analytical Paragraph, Hindi Patra & Vigyapan templates with live word counter
-
-13. **Biology Genetics, 12-Tense Matrix & Sanskrit Lab (130 Features)**:
-    - Interactive Mendel Monohybrid Punnett Square (`Aa × Aa`) with Genotype (1:2:1) & Phenotype (3:1) ratios
-    - Plant transpiration simulator, 12 English Tenses matrix, and Sanskrit Vibhakti charts
-
-14. **Top 10 Best Study Lab & Revision Suite (10 Features)**:
-    - Concept Mind-Map Explorer, Chemical Equation Balancer, Dimensional Formula `[M L T]` Lab, Audio Pronunciation Drill, Board Answer Evaluator, Trigonometry Unit Circle, Biology Organ & Neuron Diagrams, Spaced-Repetition Scheduler, Constitution Finder, and Mistake Log Notebook
-
-15. **52+ Attractive Educational SVG Labs (52 Features)**:
-    - 10 Physics SVG labs (Projectile, Pendulum, Kirchhoff, Mirror, Doppler, Logic)
-    - 8 Chemistry labs (Bohr Model, IUPAC Alkanes, pH & Buffer, Ideal Gas `PV=nRT`, Mole Studio)
-    - 10 Maths graphers (Quadratic, AP/GP, Trigonometry, 2×2 Matrix, Slope & Circles)
-    - 8 Biology systems (Digestion, Heart Cycle, Neuron Reflex, Organelles, Vitamins)
-    - 8 Hindi/English mastery labs & 8 strategy/rapid sprint tools
-
-16. **20 Top Educational Boosters & 12+ Premium Toppers Suite (32+ Features)** + **Direct UPI, Paid Batches & Admin Console**:
-    - Blurting recall, +4/-1 exam simulator, kWh electricity bill calculator, blood compatibility, Live OMR bubble simulator, Practical Viva Lab, Topper Copy Guide, Board Rank Predictor
-    - Paid Subject/Board Batches, Direct UPI QR / Coupon checkout, 4-Digit Privacy PIN Lock, Google Student Sign-In, and Admin Management Panel with persistent student login/logout history tracking
-
-17. **Top Features 100% — 10 Essential Board Tools (10 Features)**:
-    - Commerce Accountancy Financial Ratio Solver (Current Ratio, Quick Ratio, Working Capital & Net Margin), Arts & Humanities History Era Timeline & Quick Quiz, Economics Elasticity (Ed) & Keynesian Multiplier (K) Lab, Daily 5-Minute Morning Revision Capsule, Exam Hall Time & Section Split Strategy Calculator, NCERT Exact Board Keyword Bank, Board Percentage & CGPA Calculator, Smart Chapter Priority Matrix, Essay Word-Limit Meter, and Board Practical File & Viva Checklist Tracker
-
+8. **Paid Batches, Direct UPI & Admin Management Console**:
+   - Paid Subject/Board Batches, Direct UPI QR / Coupon verification, 4-Digit Privacy PIN Lock, Google Student Sign-In, and Admin Management Console
