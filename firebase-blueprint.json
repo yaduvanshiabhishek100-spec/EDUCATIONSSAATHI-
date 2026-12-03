@@ -292,6 +292,46 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "subject", "chapter", "classNum", "board", "goal", "hiddenByAdmin", "createdAt", "updatedAt"]
+    },
+    "AdSenseSettings": {
+      "title": "AdSenseSettings",
+      "description": "Admin-managed Google AdSense and placement settings (non-secret client display config).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enabled": { "type": "boolean" },
+        "approvalStatus": { "type": "string", "enum": ["pending_approval", "ready_approved", "rejected"] },
+        "publisherId": { "type": "string", "maxLength": 32 },
+        "autoAdsEnabled": { "type": "boolean" },
+        "autoAdsConfigNote": { "type": "string", "maxLength": 300 },
+        "manualAdsEnabled": { "type": "boolean" },
+        "mobileAdsEnabled": { "type": "boolean" },
+        "desktopAdsEnabled": { "type": "boolean" },
+        "mobileAdFormat": { "type": "string", "enum": ["auto", "fluid", "rectangle"] },
+        "desktopAdFormat": { "type": "string", "enum": ["auto", "horizontal", "rectangle"] },
+        "slots": { "type": "object" },
+        "placements": { "type": "object" },
+        "extraAdsTxtLines": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "enabled",
+        "approvalStatus",
+        "publisherId",
+        "autoAdsEnabled",
+        "manualAdsEnabled",
+        "mobileAdsEnabled",
+        "desktopAdsEnabled",
+        "mobileAdFormat",
+        "desktopAdFormat",
+        "slots",
+        "placements",
+        "extraAdsTxtLines",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -322,6 +362,10 @@
     "/study_groups/{groupId}": {
       "schema": { "$ref": "#/entities/StudyGroup" },
       "description": "Moderated peer study groups by class and board."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdSenseSettings" },
+      "description": "Admin-controlled Google AdSense and advertisement configuration."
     }
   }
 }

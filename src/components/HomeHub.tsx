@@ -39,8 +39,10 @@ import { getSubjectPalette, TOTAL_FEATURE_COUNT } from '../data/featureCatalog.t
 import type { DirectoryFeatureItem } from '../data/allFeaturesRegistry.ts';
 import { AiBrainSection } from './AiBrainSection.tsx';
 import { SocialLinksBar } from './SocialLinksBar.tsx';
+import { AdSenseSlot } from './AdSenseSlot.tsx';
 import type {
   AcademicStream,
+  AdSenseConfig,
   BannerItem,
   BoardName,
   ChapterNote,
@@ -94,6 +96,7 @@ interface HomeHubProps {
   categoryFilter?: HubCategoryFilter;
   onChangeCategoryFilter?: (cat: HubCategoryFilter) => void;
   featureControls?: FeatureControlConfig;
+  adsenseConfig?: AdSenseConfig;
 }
 
 export const HomeHub: React.FC<HomeHubProps> = ({
@@ -121,6 +124,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   categoryFilter,
   onChangeCategoryFilter,
   featureControls,
+  adsenseConfig,
 }) => {
   const mods = featureControls?.modules;
   const plat = featureControls?.platformControls;
@@ -1386,6 +1390,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           </div>
         </div>
       </section>
+
+      <AdSenseSlot placement="homepage" adsenseConfig={adsenseConfig} />
 
       {/* Official Community Channels (WhatsApp · YouTube · Instagram) */}
       <section className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3">

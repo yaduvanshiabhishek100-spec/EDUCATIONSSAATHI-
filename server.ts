@@ -278,6 +278,135 @@ interface StoreData {
     detail: string;
     timestamp: string;
   }>;
+  adsenseConfig: {
+    enabled: boolean;
+    approvalStatus: 'pending_approval' | 'ready_approved' | 'rejected';
+    publisherId: string;
+    autoAdsEnabled: boolean;
+    autoAdsConfigNote: string;
+    manualAdsEnabled: boolean;
+    mobileAdsEnabled: boolean;
+    desktopAdsEnabled: boolean;
+    mobileAdFormat: 'auto' | 'fluid' | 'rectangle';
+    desktopAdFormat: 'auto' | 'horizontal' | 'rectangle';
+    slots: {
+      headerSlotId: string;
+      footerSlotId: string;
+      homepageSlotId: string;
+      notesSlotId: string;
+      mcqSlotId: string;
+      quizSlotId: string;
+      pyqSlotId: string;
+    };
+    placements: {
+      headerEnabled: boolean;
+      footerEnabled: boolean;
+      homepageEnabled: boolean;
+      notesEnabled: boolean;
+      mcqEnabled: boolean;
+      quizEnabled: boolean;
+      pyqEnabled: boolean;
+    };
+    extraAdsTxtLines: string[];
+    updatedAt?: string;
+  };
+}
+
+function readExistingAdsTxtInfo(): { publisherId: string; extraLines: string[] } {
+  const candidates = [
+    path.resolve(process.cwd(), 'public', 'ads.txt'),
+    path.resolve(process.cwd(), 'dist', 'ads.txt'),
+  ];
+  let raw = '';
+  for (const filePath of candidates) {
+    try {
+      if (fs.existsSync(filePath)) {
+        raw = fs.readFileSync(filePath, 'utf8');
+        if (raw.trim()) break;
+      }
+    } catch {
+      // ignore read errors
+    }
+  }
+  let detectedPub = 'ca-pub-7095445108398286';
+  const extraLines: string[] = [];
+  if (raw.trim()) {
+    const lines = raw
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (const line of lines) {
+      const m = line.match(/^google\.com\s*,\s*(pub-\d{10,20})\s*,\s*DIRECT\s*,\s*f08c47fec0942fa0/i);
+      if (m) {
+        detectedPub = `ca-${m[1].toLowerCase()}`;
+      } else if (!extraLines.includes(line)) {
+        extraLines.push(line);
+      }
+    }
+  }
+  return { publisherId: detectedPub, extraLines: extraLines.slice(0, 20) };
+}
+
+function createDefaultAdSenseConfig(): StoreData['adsenseConfig'] {
+  const existing = readExistingAdsTxtInfo();
+  return {
+    enabled: false,
+    approvalStatus: 'pending_approval',
+    publisherId: existing.publisherId,
+    autoAdsEnabled: true,
+    autoAdsConfigNote: 'Google AdSense Auto Ads (responsive mobile, tablet & desktop)',
+    manualAdsEnabled: true,
+    mobileAdsEnabled: true,
+    desktopAdsEnabled: true,
+    mobileAdFormat: 'auto',
+    desktopAdFormat: 'auto',
+    slots: {
+      headerSlotId: '',
+      footerSlotId: '',
+      homepageSlotId: '',
+      notesSlotId: '',
+      mcqSlotId: '',
+      quizSlotId: '',
+      pyqSlotId: '',
+    },
+    placements: {
+      headerEnabled: false,
+      footerEnabled: false,
+      homepageEnabled: true,
+      notesEnabled: true,
+      mcqEnabled: true,
+      quizEnabled: true,
+      pyqEnabled: true,
+    },
+    extraAdsTxtLines: existing.extraLines,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function formatGoogleAdsTxtLine(publisherId: string): string {
+  const clean = publisherId.trim().toLowerCase();
+  if (!/^ca-pub-\d{10,20}$/.test(clean)) return '';
+  const pubToken = clean.replace(/^ca-/, '');
+  return `google.com, ${pubToken}, DIRECT, f08c47fec0942fa0`;
+}
+
+function buildAdsTxtContent(config: StoreData['adsenseConfig']): string {
+  const lines: string[] = [];
+  const primaryLine = formatGoogleAdsTxtLine(config.publisherId || '');
+  if (primaryLine) {
+    lines.push(primaryLine);
+  }
+  const existingDisk = readExistingAdsTxtInfo();
+  const mergedExtras = [...(config.extraAdsTxtLines || []), ...existingDisk.extraLines];
+  for (const extra of mergedExtras) {
+    const clean = String(extra || '').trim();
+    if (!clean) continue;
+    if (/^google\.com\s*,\s*pub-\d{10,20}\s*,\s*DIRECT\s*,\s*f08c47fec0942fa0/i.test(clean)) continue;
+    if (!lines.includes(clean)) {
+      lines.push(clean);
+    }
+  }
+  return lines.length > 0 ? `${lines.join('\n')}\n` : '# Configure a valid Google AdSense Publisher ID in Admin Panel\n';
 }
 
 function createDefaultFeatureControls(): StoreData['featureControls'] {
@@ -1055,6 +1184,7 @@ function createDefaultStore(): StoreData {
         timestamp: new Date().toISOString(),
       },
     ],
+    adsenseConfig: createDefaultAdSenseConfig(),
   };
 }
 
@@ -1168,6 +1298,26 @@ function loadStore(): StoreData {
           allowedBoards: mergedAllowedBoards,
         },
       },
+      adsenseConfig: (() => {
+        const defAd = createDefaultAdSenseConfig();
+        const savedAd = parsed.adsenseConfig;
+        if (!savedAd || typeof savedAd !== 'object') return defAd;
+        return {
+          ...defAd,
+          ...savedAd,
+          slots: {
+            ...defAd.slots,
+            ...(savedAd.slots || {}),
+          },
+          placements: {
+            ...defAd.placements,
+            ...(savedAd.placements || {}),
+          },
+          extraAdsTxtLines: Array.isArray(savedAd.extraAdsTxtLines)
+            ? savedAd.extraAdsTxtLines.map((l) => String(l).trim()).filter(Boolean).slice(0, 20)
+            : defAd.extraAdsTxtLines,
+        };
+      })(),
     };
   } catch {
     return def;
@@ -3068,7 +3218,16 @@ export function createApiApp(): express.Express {
       customMcqs: store.customMcqs,
       customQas: store.customQas,
       featureControls: store.featureControls,
+      adsenseConfig: store.adsenseConfig,
       featuredCoupons: store.coupons.filter((c) => c.active).map((c) => ({ code: c.code, label: c.label, discountPercent: c.discountPercent })),
+    });
+  });
+
+  app.get('/api/adsense-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, max-age=15');
+    res.json({
+      adsenseConfig: store.adsenseConfig,
+      adsTxtLine: formatGoogleAdsTxtLine(store.adsenseConfig.publisherId),
     });
   });
 
@@ -4302,12 +4461,222 @@ export function createApiApp(): express.Express {
       customMcqs: store.customMcqs,
       customQas: store.customQas,
       featureControls: store.featureControls,
+      adsenseConfig: store.adsenseConfig,
+      adsTxtContent: buildAdsTxtContent(store.adsenseConfig),
       auditLogs: store.auditLogs,
       forumPosts: store.forumPosts,
       studyGroups: store.studyGroups,
       issuedCertificates: store.issuedCertificates,
       aiContentReviews: store.aiContentReviews.slice(0, 60),
       quizAttemptsCount: store.quizAttempts.length,
+    });
+  });
+
+  // Update Google AdSense settings & ads.txt from Admin Panel
+  app.post('/api/admin/adsense-config', requireAdmin, (req, res) => {
+    const body = req.body || {};
+    const role = (req as Request & { adminRole?: string }).adminRole || 'Admin';
+
+    if (body.reset === true) {
+      store.adsenseConfig = createDefaultAdSenseConfig();
+      addAudit(role, 'ADSENSE_SETTINGS_RESET', 'Reset Google AdSense configuration to safe default state.');
+      saveStore();
+      if (!IS_VERCEL) {
+        try {
+          fs.writeFileSync(path.resolve(process.cwd(), 'public', 'ads.txt'), buildAdsTxtContent(store.adsenseConfig), 'utf8');
+        } catch {
+          // Non-fatal if public directory is read-only
+        }
+      }
+      res.json({
+        adsenseConfig: store.adsenseConfig,
+        adsTxtContent: buildAdsTxtContent(store.adsenseConfig),
+      });
+      return;
+    }
+
+    const next = {
+      ...store.adsenseConfig,
+      slots: { ...store.adsenseConfig.slots },
+      placements: { ...store.adsenseConfig.placements },
+      extraAdsTxtLines: [...store.adsenseConfig.extraAdsTxtLines],
+    };
+
+    if (typeof body.publisherId === 'string') {
+      const cleanPub = body.publisherId.trim().toLowerCase();
+      if (cleanPub !== '' && !/^ca-pub-\d{10,20}$/.test(cleanPub)) {
+        res.status(400).json({ error: 'Invalid Google AdSense Publisher ID. Expected format: ca-pub-XXXXXXXXXXXXXXXX' });
+        return;
+      }
+      next.publisherId = cleanPub;
+    }
+
+    if (typeof body.enabled === 'boolean') {
+      if (body.enabled && !/^ca-pub-\d{10,20}$/.test(next.publisherId)) {
+        res.status(400).json({ error: 'Enter a valid Google AdSense Publisher ID (ca-pub-...) before turning ads ON.' });
+        return;
+      }
+      next.enabled = body.enabled;
+    }
+
+    if (
+      body.approvalStatus === 'pending_approval' ||
+      body.approvalStatus === 'ready_approved' ||
+      body.approvalStatus === 'rejected'
+    ) {
+      next.approvalStatus = body.approvalStatus;
+    }
+
+    if (typeof body.autoAdsEnabled === 'boolean') next.autoAdsEnabled = body.autoAdsEnabled;
+    if (typeof body.autoAdsConfigNote === 'string') {
+      next.autoAdsConfigNote = body.autoAdsConfigNote.trim().slice(0, 300);
+    }
+    if (typeof body.manualAdsEnabled === 'boolean') next.manualAdsEnabled = body.manualAdsEnabled;
+    if (typeof body.mobileAdsEnabled === 'boolean') next.mobileAdsEnabled = body.mobileAdsEnabled;
+    if (typeof body.desktopAdsEnabled === 'boolean') next.desktopAdsEnabled = body.desktopAdsEnabled;
+
+    if (body.mobileAdFormat === 'auto' || body.mobileAdFormat === 'fluid' || body.mobileAdFormat === 'rectangle') {
+      next.mobileAdFormat = body.mobileAdFormat;
+    }
+    if (body.desktopAdFormat === 'auto' || body.desktopAdFormat === 'horizontal' || body.desktopAdFormat === 'rectangle') {
+      next.desktopAdFormat = body.desktopAdFormat;
+    }
+
+    if (body.slots && typeof body.slots === 'object') {
+      const slotKeys = [
+        'headerSlotId',
+        'footerSlotId',
+        'homepageSlotId',
+        'notesSlotId',
+        'mcqSlotId',
+        'quizSlotId',
+        'pyqSlotId',
+      ] as const;
+      for (const key of slotKeys) {
+        if (typeof body.slots[key] === 'string') {
+          const cleanSlot = body.slots[key].trim();
+          if (cleanSlot !== '' && !/^\d{8,16}$/.test(cleanSlot)) {
+            res.status(400).json({
+              error: `Invalid Ad Slot ID for ${key}. AdSense Slot IDs must contain 8–16 digits.`,
+            });
+            return;
+          }
+          next.slots[key] = cleanSlot;
+        }
+      }
+    }
+
+    if (body.placements && typeof body.placements === 'object') {
+      const placementKeys = [
+        'headerEnabled',
+        'footerEnabled',
+        'homepageEnabled',
+        'notesEnabled',
+        'mcqEnabled',
+        'quizEnabled',
+        'pyqEnabled',
+      ] as const;
+      for (const key of placementKeys) {
+        if (typeof body.placements[key] === 'boolean') {
+          next.placements[key] = body.placements[key];
+        }
+      }
+    }
+
+    if (Array.isArray(body.extraAdsTxtLines)) {
+      next.extraAdsTxtLines = body.extraAdsTxtLines
+        .map((line: unknown) => String(line || '').trim().slice(0, 220))
+        .filter((line: string) => line.length > 0 && !/^google\.com\s*,\s*pub-\d{10,20}\s*,\s*DIRECT\s*,\s*f08c47fec0942fa0/i.test(line))
+        .slice(0, 20);
+    }
+
+    next.updatedAt = new Date().toISOString();
+    store.adsenseConfig = next;
+    addAudit(
+      role,
+      'ADSENSE_SETTINGS_UPDATED',
+      `AdSense master=${next.enabled ? 'ON' : 'OFF'}, approval=${next.approvalStatus}, pub=${next.publisherId || 'none'}`
+    );
+    saveStore();
+
+    const adsTxtContent = buildAdsTxtContent(next);
+    if (!IS_VERCEL) {
+      try {
+        const publicAdsPath = path.resolve(process.cwd(), 'public', 'ads.txt');
+        fs.writeFileSync(publicAdsPath, adsTxtContent, 'utf8');
+      } catch {
+        // Non-fatal if public directory is read-only
+      }
+    }
+
+    res.json({ adsenseConfig: store.adsenseConfig, adsTxtContent });
+  });
+
+  app.post('/api/admin/adsense-config/test', requireAdmin, (req, res) => {
+    const candidate = (req.body?.adsenseConfig || store.adsenseConfig) as StoreData['adsenseConfig'];
+    const pubValid = /^ca-pub-\d{10,20}$/.test((candidate.publisherId || '').trim());
+    const adsTxtLine = formatGoogleAdsTxtLine(candidate.publisherId || '');
+    const slotPairs: Array<[string, string, boolean]> = [
+      ['Header Slot ID', candidate.slots?.headerSlotId || '', Boolean(candidate.placements?.headerEnabled)],
+      ['Footer Slot ID', candidate.slots?.footerSlotId || '', Boolean(candidate.placements?.footerEnabled)],
+      ['Homepage Slot ID', candidate.slots?.homepageSlotId || '', Boolean(candidate.placements?.homepageEnabled)],
+      ['Notes Page Slot ID', candidate.slots?.notesSlotId || '', Boolean(candidate.placements?.notesEnabled)],
+      ['MCQ Page Slot ID', candidate.slots?.mcqSlotId || '', Boolean(candidate.placements?.mcqEnabled)],
+      ['Quiz Page Slot ID', candidate.slots?.quizSlotId || '', Boolean(candidate.placements?.quizEnabled)],
+      ['PYQ Page Slot ID', candidate.slots?.pyqSlotId || '', Boolean(candidate.placements?.pyqEnabled)],
+    ];
+    const configuredSlotsCount = slotPairs.filter(([, val]) => /^\d{8,16}$/.test(val.trim())).length;
+    const enabledPlacementsWithoutSlot = slotPairs
+      .filter(([, val, enabled]) => enabled && !/^\d{8,16}$/.test(val.trim()))
+      .map(([label]) => label);
+
+    const checks = [
+      {
+        label: 'Google AdSense Publisher ID',
+        ok: pubValid,
+        detail: pubValid
+          ? `Valid format (${candidate.publisherId})`
+          : 'Missing or invalid Publisher ID (expected ca-pub-XXXXXXXXXXXXXXXX).',
+      },
+      {
+        label: 'ads.txt Entry Generation',
+        ok: Boolean(adsTxtLine),
+        detail: adsTxtLine ? adsTxtLine : 'Cannot generate Google ads.txt line without a valid Publisher ID.',
+      },
+      {
+        label: 'Master Switch & Google Approval Policy',
+        ok: candidate.approvalStatus === 'ready_approved' ? candidate.enabled : true,
+        detail:
+          candidate.approvalStatus === 'ready_approved'
+            ? candidate.enabled
+              ? 'Master ON & marked Ready/Approved — genuine AdSense script & slots eligible to render.'
+              : 'Approved by Google, currently paused via Master Switch OFF.'
+            : `Status is "${candidate.approvalStatus}" — policy guard is active; zero ads render until Google marks the site READY.`,
+      },
+      {
+        label: 'Manual Ad Slot IDs',
+        ok: enabledPlacementsWithoutSlot.length === 0,
+        detail:
+          enabledPlacementsWithoutSlot.length === 0
+            ? `${configuredSlotsCount}/7 slots configured; all active manual placements have valid numeric Slot IDs.`
+            : `Enabled placements missing valid Slot IDs (won't render until provided): ${enabledPlacementsWithoutSlot.join(', ')}`,
+      },
+      {
+        label: 'Device Coverage (Mobile & Desktop)',
+        ok: Boolean(candidate.mobileAdsEnabled || candidate.desktopAdsEnabled),
+        detail: `Mobile: ${candidate.mobileAdsEnabled ? 'ON' : 'OFF'} (${candidate.mobileAdFormat}), Desktop: ${candidate.desktopAdsEnabled ? 'ON' : 'OFF'} (${candidate.desktopAdFormat})`,
+      },
+    ];
+
+    res.json({
+      ok: pubValid && enabledPlacementsWithoutSlot.length === 0,
+      summary:
+        pubValid && enabledPlacementsWithoutSlot.length === 0
+          ? 'AdSense technical configuration is valid.'
+          : 'Configuration needs attention on highlighted checks.',
+      checkedAt: new Date().toISOString(),
+      checks,
+      adsTxtContent: buildAdsTxtContent(candidate),
     });
   });
 
@@ -6037,7 +6406,8 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
   });
 
   app.get('/ads.txt', (_req, res) => {
-    res.type('text/plain').send('google.com, pub-7095445108398286, DIRECT, f08c47fec0942fa0\n');
+    res.setHeader('Cache-Control', 'no-cache, max-age=60');
+    res.type('text/plain').send(buildAdsTxtContent(store.adsenseConfig));
   });
 
   app.get('/sitemap.xml', (req, res) => {

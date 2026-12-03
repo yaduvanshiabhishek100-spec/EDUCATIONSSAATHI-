@@ -135,6 +135,49 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSlotId(val) {
+      return val is string && (val == '' || (val.size() >= 8 && val.size() <= 16 && val.matches('^\\d+$')));
+    }
+
+    function isValidAdSenseSettings(data, settingId) {
+      return data.keys().hasAll(['id', 'enabled', 'approvalStatus', 'publisherId', 'autoAdsEnabled', 'manualAdsEnabled', 'mobileAdsEnabled', 'desktopAdsEnabled', 'mobileAdFormat', 'desktopAdFormat', 'slots', 'placements', 'extraAdsTxtLines', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'enabled', 'approvalStatus', 'publisherId', 'autoAdsEnabled', 'autoAdsConfigNote', 'manualAdsEnabled', 'mobileAdsEnabled', 'desktopAdsEnabled', 'mobileAdFormat', 'desktopAdFormat', 'slots', 'placements', 'extraAdsTxtLines', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == settingId && isValidId(data.id)
+        && data.enabled is bool
+        && data.approvalStatus is string && data.approvalStatus in ['pending_approval', 'ready_approved', 'rejected']
+        && data.publisherId is string && (data.publisherId == '' || (data.publisherId.size() <= 32 && data.publisherId.matches('^ca-pub-\\d{10,20}$')))
+        && data.autoAdsEnabled is bool
+        && (!('autoAdsConfigNote' in data) || (data.autoAdsConfigNote is string && data.autoAdsConfigNote.size() <= 300))
+        && data.manualAdsEnabled is bool
+        && data.mobileAdsEnabled is bool
+        && data.desktopAdsEnabled is bool
+        && data.mobileAdFormat is string && data.mobileAdFormat in ['auto', 'fluid', 'rectangle']
+        && data.desktopAdFormat is string && data.desktopAdFormat in ['auto', 'horizontal', 'rectangle']
+        && data.slots is map
+        && data.slots.keys().hasAll(['headerSlotId', 'footerSlotId', 'homepageSlotId', 'notesSlotId', 'mcqSlotId', 'quizSlotId', 'pyqSlotId'])
+        && data.slots.keys().hasOnly(['headerSlotId', 'footerSlotId', 'homepageSlotId', 'notesSlotId', 'mcqSlotId', 'quizSlotId', 'pyqSlotId'])
+        && isValidSlotId(data.slots.headerSlotId)
+        && isValidSlotId(data.slots.footerSlotId)
+        && isValidSlotId(data.slots.homepageSlotId)
+        && isValidSlotId(data.slots.notesSlotId)
+        && isValidSlotId(data.slots.mcqSlotId)
+        && isValidSlotId(data.slots.quizSlotId)
+        && isValidSlotId(data.slots.pyqSlotId)
+        && data.placements is map
+        && data.placements.keys().hasAll(['headerEnabled', 'footerEnabled', 'homepageEnabled', 'notesEnabled', 'mcqEnabled', 'quizEnabled', 'pyqEnabled'])
+        && data.placements.keys().hasOnly(['headerEnabled', 'footerEnabled', 'homepageEnabled', 'notesEnabled', 'mcqEnabled', 'quizEnabled', 'pyqEnabled'])
+        && data.placements.headerEnabled is bool
+        && data.placements.footerEnabled is bool
+        && data.placements.homepageEnabled is bool
+        && data.placements.notesEnabled is bool
+        && data.placements.mcqEnabled is bool
+        && data.placements.quizEnabled is bool
+        && data.placements.pyqEnabled is bool
+        && data.extraAdsTxtLines is list && data.extraAdsTxtLines.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /admins/{adminId} {
       allow read, write: if false;
     }
@@ -265,6 +308,24 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(groupId);
+    }
+
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'adsense';
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'adsense'
+        && isValidAdSenseSettings(incoming(), settingId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'adsense'
+        && isValidAdSenseSettings(incoming(), settingId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
     }
   }
 }

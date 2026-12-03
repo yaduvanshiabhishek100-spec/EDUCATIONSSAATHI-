@@ -36,6 +36,7 @@ import {
 import { getScreenTheme, SCREEN_THEMES } from './data/screenThemes.ts';
 import {
   auth,
+  fetchAdSenseConfigFromFirestore,
   recordStudentLoginSession,
   recordStudentLogoutSession,
   signOutStudent,
@@ -47,8 +48,12 @@ import { AuthGateway } from './components/AuthGateway.tsx';
 import { HomeHub, type HubCategoryFilter, type LastLearningActivity } from './components/HomeHub.tsx';
 import { SupportModal } from './components/SupportModal.tsx';
 import { SocialLinksBar } from './components/SocialLinksBar.tsx';
+import { AdSenseManager } from './components/AdSenseManager.tsx';
+import { AdSenseSlot } from './components/AdSenseSlot.tsx';
+import { DEFAULT_ADSENSE_CONFIG } from './components/AdminAdSensePanel.tsx';
 import type {
   AcademicStream,
+  AdSenseConfig,
   BannerItem,
   BoardName,
   ChapterNote,
@@ -289,6 +294,7 @@ export default function App() {
   const [customMcqs, setCustomMcqs] = useState<McqQuestion[]>([]);
   const [customQas, setCustomQas] = useState<QaItem[]>([]);
   const [featureControls, setFeatureControls] = useState<FeatureControlConfig>(DEFAULT_FEATURE_CONTROLS);
+  const [adsenseConfig, setAdsenseConfig] = useState<AdSenseConfig>(DEFAULT_ADSENSE_CONFIG);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   // Learning & offline state
@@ -586,6 +592,7 @@ export default function App() {
       customQas?: QaItem[];
       batches?: PaidBatch[];
       featureControls?: FeatureControlConfig;
+      adsenseConfig?: AdSenseConfig;
     }) => {
       setUpiConfig(boot.upiConfig);
       setPlans(boot.plans);
@@ -599,6 +606,9 @@ export default function App() {
       setCustomQas(boot.customQas || []);
       if (boot.featureControls) {
         setFeatureControls(boot.featureControls);
+      }
+      if (boot.adsenseConfig) {
+        setAdsenseConfig(boot.adsenseConfig);
       }
     },
     []
@@ -635,12 +645,21 @@ export default function App() {
           customQas?: QaItem[];
           batches?: PaidBatch[];
           featureControls?: FeatureControlConfig;
+          adsenseConfig?: AdSenseConfig;
         };
         applyBootstrapPayload(boot);
         try {
           localStorage.setItem(BOOTSTRAP_CACHE_KEY, JSON.stringify(boot));
         } catch {
           // ignore quota limit
+        }
+      } else {
+        // Fallback read from Firestore public site_settings/adsense if backend unavailable
+        try {
+          const fsAdSense = await fetchAdSenseConfigFromFirestore();
+          if (fsAdSense) setAdsenseConfig(fsAdSense);
+        } catch {
+          // non-fatal
         }
       }
       if (stuResp.ok) {
@@ -1370,6 +1389,7 @@ export default function App() {
         fontScale === 'large' ? 'text-[17px]' : 'text-[15px]'
       }`}
     >
+      <AdSenseManager config={adsenseConfig} />
       {/* Top Bar Contract: Strictly 3 zones separated by gap-8 */}
       <header className={`sticky top-0 z-40 border-b ${screenTheme.headerBg} backdrop-blur-md no-print`}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-16 py-1.5 sm:py-0 flex items-center justify-between gap-2 sm:gap-8">
@@ -1718,6 +1738,9 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
+        {activeTab !== 'admin' && (
+          <AdSenseSlot placement="header" adsenseConfig={adsenseConfig} className="mb-6 mt-0" />
+        )}
         {activeTab === 'home' && (
           <HomeHub
             language={language}
@@ -1784,6 +1807,7 @@ export default function App() {
             categoryFilter={hubCategoryFilter}
             onChangeCategoryFilter={setHubCategoryFilter}
             featureControls={featureControls}
+            adsenseConfig={adsenseConfig}
           />
         )}
 
@@ -1852,6 +1876,7 @@ export default function App() {
               onGoPremium={() => navigateToTab('premium')}
               onBack={handleGoBack}
               deepLink={featureDeepLink}
+              adsenseConfig={adsenseConfig}
             />
           </Suspense>
         )}
@@ -1886,6 +1911,7 @@ export default function App() {
               onGoPremium={() => navigateToTab('premium')}
               onBack={handleGoBack}
               deepLink={featureDeepLink}
+              adsenseConfig={adsenseConfig}
             />
           </Suspense>
         )}
@@ -2044,6 +2070,12 @@ export default function App() {
           </Suspense>
         )}
       </main>
+
+      {activeTab !== 'admin' && (
+        <div className="max-w-7xl mx-auto px-3 sm:px-6">
+          <AdSenseSlot placement="footer" adsenseConfig={adsenseConfig} />
+        </div>
+      )}
 
       {/* Clean Editorial Footer */}
       <footer className="max-w-7xl mx-auto px-3 sm:px-6 py-8 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs text-slate-500 dark:text-slate-400 no-print">

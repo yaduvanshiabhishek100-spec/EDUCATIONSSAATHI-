@@ -10,6 +10,10 @@
       "destination": "/api/index?route=/api/$1"
     },
     {
+      "source": "/ads.txt",
+      "destination": "/api/index?route=/ads.txt"
+    },
+    {
       "source": "/about-founder",
       "destination": "/about-founder/index.html"
     },

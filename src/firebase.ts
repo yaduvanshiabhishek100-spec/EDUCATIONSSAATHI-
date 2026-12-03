@@ -23,7 +23,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import type { AcademicStream, StudentLoginHistoryEntry } from './types.ts';
+import type { AcademicStream, AdSenseConfig, StudentLoginHistoryEntry } from './types.ts';
 
 export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -471,5 +471,110 @@ export async function saveCertificateToFirestore(params: {
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchAdSenseConfigFromFirestore(): Promise<AdSenseConfig | null> {
+  const settingsPath = 'site_settings/adsense';
+  try {
+    const snap = await getDoc(doc(db, 'site_settings', 'adsense'));
+    if (!snap.exists()) return null;
+    const d = snap.data() as Partial<AdSenseConfig>;
+    if (typeof d.enabled !== 'boolean' || typeof d.publisherId !== 'string') return null;
+    return {
+      enabled: Boolean(d.enabled),
+      approvalStatus:
+        d.approvalStatus === 'ready_approved' || d.approvalStatus === 'rejected'
+          ? d.approvalStatus
+          : 'pending_approval',
+      publisherId: d.publisherId,
+      autoAdsEnabled: Boolean(d.autoAdsEnabled),
+      autoAdsConfigNote: typeof d.autoAdsConfigNote === 'string' ? d.autoAdsConfigNote : '',
+      manualAdsEnabled: Boolean(d.manualAdsEnabled),
+      mobileAdsEnabled: Boolean(d.mobileAdsEnabled),
+      desktopAdsEnabled: Boolean(d.desktopAdsEnabled),
+      mobileAdFormat:
+        d.mobileAdFormat === 'fluid' || d.mobileAdFormat === 'rectangle' ? d.mobileAdFormat : 'auto',
+      desktopAdFormat:
+        d.desktopAdFormat === 'horizontal' || d.desktopAdFormat === 'rectangle' ? d.desktopAdFormat : 'auto',
+      slots: {
+        headerSlotId: d.slots?.headerSlotId || '',
+        footerSlotId: d.slots?.footerSlotId || '',
+        homepageSlotId: d.slots?.homepageSlotId || '',
+        notesSlotId: d.slots?.notesSlotId || '',
+        mcqSlotId: d.slots?.mcqSlotId || '',
+        quizSlotId: d.slots?.quizSlotId || '',
+        pyqSlotId: d.slots?.pyqSlotId || '',
+      },
+      placements: {
+        headerEnabled: Boolean(d.placements?.headerEnabled),
+        footerEnabled: Boolean(d.placements?.footerEnabled),
+        homepageEnabled: Boolean(d.placements?.homepageEnabled),
+        notesEnabled: Boolean(d.placements?.notesEnabled),
+        mcqEnabled: Boolean(d.placements?.mcqEnabled),
+        quizEnabled: Boolean(d.placements?.quizEnabled),
+        pyqEnabled: Boolean(d.placements?.pyqEnabled),
+      },
+      extraAdsTxtLines: Array.isArray(d.extraAdsTxtLines)
+        ? d.extraAdsTxtLines.map((s) => String(s)).slice(0, 20)
+        : [],
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, settingsPath);
+  }
+}
+
+export async function saveAdSenseConfigToFirestore(config: AdSenseConfig): Promise<boolean> {
+  if (!auth.currentUser || auth.currentUser.email !== 'yaduvanshiabhishek100@gmail.com') {
+    return false;
+  }
+  const settingsPath = 'site_settings/adsense';
+  const ref = doc(db, 'site_settings', 'adsense');
+  try {
+    const existing = await getDoc(ref);
+    const payload = {
+      id: 'adsense',
+      enabled: Boolean(config.enabled),
+      approvalStatus: config.approvalStatus,
+      publisherId: config.publisherId.trim().slice(0, 32),
+      autoAdsEnabled: Boolean(config.autoAdsEnabled),
+      autoAdsConfigNote: (config.autoAdsConfigNote || '').trim().slice(0, 300),
+      manualAdsEnabled: Boolean(config.manualAdsEnabled),
+      mobileAdsEnabled: Boolean(config.mobileAdsEnabled),
+      desktopAdsEnabled: Boolean(config.desktopAdsEnabled),
+      mobileAdFormat: config.mobileAdFormat,
+      desktopAdFormat: config.desktopAdFormat,
+      slots: {
+        headerSlotId: (config.slots.headerSlotId || '').trim().slice(0, 16),
+        footerSlotId: (config.slots.footerSlotId || '').trim().slice(0, 16),
+        homepageSlotId: (config.slots.homepageSlotId || '').trim().slice(0, 16),
+        notesSlotId: (config.slots.notesSlotId || '').trim().slice(0, 16),
+        mcqSlotId: (config.slots.mcqSlotId || '').trim().slice(0, 16),
+        quizSlotId: (config.slots.quizSlotId || '').trim().slice(0, 16),
+        pyqSlotId: (config.slots.pyqSlotId || '').trim().slice(0, 16),
+      },
+      placements: {
+        headerEnabled: Boolean(config.placements.headerEnabled),
+        footerEnabled: Boolean(config.placements.footerEnabled),
+        homepageEnabled: Boolean(config.placements.homepageEnabled),
+        notesEnabled: Boolean(config.placements.notesEnabled),
+        mcqEnabled: Boolean(config.placements.mcqEnabled),
+        quizEnabled: Boolean(config.placements.quizEnabled),
+        pyqEnabled: Boolean(config.placements.pyqEnabled),
+      },
+      extraAdsTxtLines: (config.extraAdsTxtLines || []).slice(0, 20),
+      updatedAt: serverTimestamp(),
+    };
+    if (existing.exists()) {
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, settingsPath);
   }
 }

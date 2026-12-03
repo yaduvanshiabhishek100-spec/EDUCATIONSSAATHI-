@@ -38,7 +38,9 @@ import { FiftyPlusEduSuite } from './FiftyPlusEduSuite.tsx';
 import { TopTwentyFeaturesSuite } from './TopTwentyFeaturesSuite.tsx';
 import { PremiumTopTwelveSuite } from './PremiumTopTwelveSuite.tsx';
 import { TopHundredPercentFeaturesSuite } from './TopHundredPercentFeaturesSuite.tsx';
+import { AdSenseSlot } from './AdSenseSlot.tsx';
 import type {
+  AdSenseConfig,
   ClassTheme,
   ElementData,
   FeatureControlConfig,
@@ -62,6 +64,7 @@ interface PracticeToolsViewProps {
   onNavigateTab: (tab: NavTab) => void;
   onEarnCoins: (amount: number) => void;
   featureControls?: FeatureControlConfig;
+  adsenseConfig?: AdSenseConfig;
   onGoPremium?: () => void;
   onBack?: () => void;
   deepLink?: FeatureDeepLink | null;
@@ -116,6 +119,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
   onNavigateTab,
   onEarnCoins,
   featureControls,
+  adsenseConfig,
   onGoPremium,
   onBack,
   deepLink,
@@ -523,6 +527,8 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                   </button>
                 </div>
 
+                <AdSenseSlot placement="quiz" adsenseConfig={adsenseConfig} />
+
                 <div className="space-y-4">
                   {quizSet.map((q, idx) => {
                     const userPick = answers[q.id];
@@ -615,6 +621,8 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                     )}
                   </div>
                 </div>
+
+                <AdSenseSlot placement="mcq" adsenseConfig={adsenseConfig} />
               </div>
             )}
           </div>

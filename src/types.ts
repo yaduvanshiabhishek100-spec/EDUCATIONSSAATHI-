@@ -261,6 +261,58 @@ export interface FeatureControlConfig {
   };
 }
 
+export type AdSenseApprovalStatus = 'pending_approval' | 'ready_approved' | 'rejected';
+
+export interface AdSenseSlotsConfig {
+  headerSlotId: string;
+  footerSlotId: string;
+  homepageSlotId: string;
+  notesSlotId: string;
+  mcqSlotId: string;
+  quizSlotId: string;
+  pyqSlotId: string;
+}
+
+export interface AdSensePlacementsConfig {
+  headerEnabled: boolean;
+  footerEnabled: boolean;
+  homepageEnabled: boolean;
+  notesEnabled: boolean;
+  mcqEnabled: boolean;
+  quizEnabled: boolean;
+  pyqEnabled: boolean;
+}
+
+export interface AdSenseTestCheck {
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface AdSenseTestResult {
+  ok: boolean;
+  summary: string;
+  checkedAt: string;
+  checks: AdSenseTestCheck[];
+}
+
+export interface AdSenseConfig {
+  enabled: boolean;
+  approvalStatus: AdSenseApprovalStatus;
+  publisherId: string;
+  autoAdsEnabled: boolean;
+  autoAdsConfigNote: string;
+  manualAdsEnabled: boolean;
+  mobileAdsEnabled: boolean;
+  desktopAdsEnabled: boolean;
+  mobileAdFormat: 'auto' | 'fluid' | 'rectangle';
+  desktopAdFormat: 'auto' | 'horizontal' | 'rectangle';
+  slots: AdSenseSlotsConfig;
+  placements: AdSensePlacementsConfig;
+  extraAdsTxtLines: string[];
+  updatedAt?: string;
+}
+
 export interface McqQuestion {
   id: string;
   classNum: number;

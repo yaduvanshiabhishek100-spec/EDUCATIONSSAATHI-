@@ -24,8 +24,10 @@ import { apiUrl } from '../lib/api.ts';
 import { getSubjectsForClass, STREAMS } from '../data/curriculum.ts';
 import { PAGE_SPLIT_TOKEN } from '../data/packs/studyPackTypes.ts';
 import { getSubjectPalette } from '../data/featureCatalog.ts';
+import { AdSenseSlot } from './AdSenseSlot.tsx';
 import type {
   AcademicStream,
+  AdSenseConfig,
   BoardName,
   ChapterNote,
   ClassTheme,
@@ -48,6 +50,7 @@ interface LibraryViewProps {
   pyqs: PyqPaper[];
   qaItems: QaItem[];
   featureControls?: FeatureControlConfig;
+  adsenseConfig?: AdSenseConfig;
   selectedNote: ChapterNote | null;
   onSelectNote: (note: ChapterNote | null) => void;
   completedChapterIds: string[];
@@ -108,6 +111,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   pyqs,
   qaItems,
   featureControls,
+  adsenseConfig,
   selectedNote,
   onSelectNote,
   completedChapterIds,
@@ -828,6 +832,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               );
             })}
           </div>
+          <AdSenseSlot placement="notes" adsenseConfig={adsenseConfig} />
         </div>
         )
       )}
@@ -927,6 +932,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
             );
           })}
+          <AdSenseSlot placement="pyq" adsenseConfig={adsenseConfig} />
         </div>
         )
       )}

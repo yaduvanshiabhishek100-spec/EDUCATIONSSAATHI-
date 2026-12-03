@@ -34,7 +34,9 @@ import { BOARDS } from '../data/curriculum.ts';
 import { fetchAdminCloudHistory } from '../firebase.ts';
 import { apiUrl, safeJsonResponse } from '../lib/api.ts';
 import { AdminPaidBatchesPanel } from './AdminPaidBatchesPanel.tsx';
+import { AdminAdSensePanel } from './AdminAdSensePanel.tsx';
 import type {
+  AdSenseConfig,
   AiContentReviewRecord,
   AuditLogEntry,
   BannerItem,
@@ -98,6 +100,8 @@ interface AdminDashboardSnapshot {
   aiContentReviews?: AiContentReviewRecord[];
   quizAttemptsCount?: number;
   featureControls: FeatureControlConfig;
+  adsenseConfig?: AdSenseConfig;
+  adsTxtContent?: string;
   auditLogs: AuditLogEntry[];
 }
 
@@ -183,7 +187,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [passcodeInput, setPasscodeInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [section, setSection] = useState<'overview' | 'batches' | 'controls' | 'payments' | 'cms' | 'moderation' | 'marketing' | 'users' | 'blueprint'>('overview');
+  const [section, setSection] = useState<'overview' | 'batches' | 'controls' | 'adsense' | 'payments' | 'cms' | 'moderation' | 'marketing' | 'users' | 'blueprint'>('overview');
   const [dashboard, setDashboard] = useState<AdminDashboardSnapshot | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
@@ -1113,6 +1117,7 @@ Future<void> launchPrivateWhatsappSupport(String baseUrl, String ticketId) async
             { id: 'overview', label: 'Overview & KPIs', icon: LayoutDashboard },
             { id: 'batches', label: 'Paid Batches (All Classes)', icon: GraduationCap },
             { id: 'controls', label: 'All Feature Controls', icon: Sliders },
+            { id: 'adsense', label: 'Google AdSense & Ads', icon: Sparkles },
             { id: 'cms', label: 'Copy-Paste Notes, MCQ & PYQ', icon: FilePlus2 },
             { id: 'moderation', label: 'Moderation, Certs & AI', icon: Shield },
             { id: 'payments', label: 'UPI QR & Payments', icon: QrCode },
@@ -1174,6 +1179,20 @@ Future<void> launchPrivateWhatsappSupport(String baseUrl, String ticketId) async
             classTheme={classTheme}
             batches={dashboard.batches || []}
             students={dashboard.students || []}
+            onNotify={notify}
+            onRefresh={async () => {
+              await loadDashboard(token);
+              onDataUpdated();
+            }}
+          />
+        )}
+
+        {dashboard && section === 'adsense' && token && (
+          <AdminAdSensePanel
+            token={token}
+            classTheme={classTheme}
+            initialConfig={dashboard.adsenseConfig}
+            initialAdsTxt={dashboard.adsTxtContent}
             onNotify={notify}
             onRefresh={async () => {
               await loadDashboard(token);
