@@ -11,7 +11,7 @@ export default function handler(req: Request, res: Response) {
     if (routeParam) {
       parsed.searchParams.delete('route');
       parsed.searchParams.delete('__path');
-      const passthroughRoots = ['/ads.txt', '/robots.txt', '/sitemap.xml'];
+      const passthroughRoots = ['/ads.txt', '/ads.txt/', '/Ads.txt', '/.well-known/ads.txt', '/robots.txt', '/sitemap.xml'];
       const normalized = passthroughRoots.includes(routeParam)
         ? routeParam
         : routeParam.startsWith('/api/')

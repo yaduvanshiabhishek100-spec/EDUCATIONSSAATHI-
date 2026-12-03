@@ -6381,6 +6381,9 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
         'User-agent: AdsBot-Google',
         'Allow: /',
         '',
+        'User-agent: Google-adstxt',
+        'Allow: /',
+        '',
         'User-agent: GPTBot',
         'Allow: /',
         '',
@@ -6405,9 +6408,10 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
     );
   });
 
-  app.get('/ads.txt', (_req, res) => {
+  app.get(['/ads.txt', '/ads.txt/', '/Ads.txt', '/.well-known/ads.txt'], (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache, max-age=60');
-    res.type('text/plain').send(buildAdsTxtContent(store.adsenseConfig));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.type('text/plain; charset=utf-8').send(buildAdsTxtContent(store.adsenseConfig));
   });
 
   app.get('/sitemap.xml', (req, res) => {

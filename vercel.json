@@ -4,6 +4,16 @@
       "includeFiles": "data/**"
     }
   },
+  "headers": [
+    {
+      "source": "/ads.txt",
+      "headers": [
+        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=60, must-revalidate" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -11,6 +21,14 @@
     },
     {
       "source": "/ads.txt",
+      "destination": "/api/index?route=/ads.txt"
+    },
+    {
+      "source": "/Ads.txt",
+      "destination": "/api/index?route=/ads.txt"
+    },
+    {
+      "source": "/.well-known/ads.txt",
       "destination": "/api/index?route=/ads.txt"
     },
     {
@@ -22,7 +40,7 @@
       "destination": "/about-founder/index.html"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|about-founder(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
+      "source": "/((?!api/|assets/|src/assets/|about-founder(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|Ads\\.txt|\\.well-known/ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
       "destination": "/index.html"
     }
   ]

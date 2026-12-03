@@ -738,6 +738,18 @@ export const AdminAdSensePanel: React.FC<AdminAdSensePanelProps> = ({
             </div>
           </div>
         )}
+
+        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+          <p className="font-bold text-slate-800 dark:text-slate-100">
+            Why AdSense can temporarily show &ldquo;Ads.txt status: Not found&rdquo;:
+          </p>
+          <p>
+            1. Add <span className="font-mono font-semibold">educationssaathi.vercel.app</span> in AdSense (do not add <span className="font-mono">www.</span>).
+          </p>
+          <p>
+            2. Once <span className="font-mono">/ads.txt</span> returns HTTP 200 above, Google&apos;s <span className="font-mono">Google-adstxt</span> crawler usually updates the status within <strong>24–48 hours</strong> (or after you click <strong>Check for updates</strong> under AdSense → Sites).
+          </p>
+        </div>
       </div>
 
       {/* 5. Save, Test & Reset Action Controls */}
