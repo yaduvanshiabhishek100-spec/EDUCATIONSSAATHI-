@@ -153,6 +153,18 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 max-w-full">
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onNavigatePath && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onNavigatePath('/');
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm whitespace-nowrap"
+            >
+              ← Public Website
+            </a>
             {onChangeScreenTheme && (
               <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm max-w-full">
                 <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mr-0.5">

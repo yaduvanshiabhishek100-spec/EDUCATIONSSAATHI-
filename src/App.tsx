@@ -46,9 +46,11 @@ import {
 import { apiUrl } from './lib/api.ts';
 import {
   getPublicPageSeo,
-  isDedicatedPublicInfoPath,
+  isPublicBrowseRoute,
+  normalizePublicPathname,
   type PublicPagePath,
 } from './lib/publicPagesSeo.ts';
+import { PublicRouteRenderer } from './public/PublicRouteRenderer.tsx';
 import { AuthGateway } from './components/AuthGateway.tsx';
 import { HomeHub, type HubCategoryFilter, type LastLearningActivity } from './components/HomeHub.tsx';
 import { SupportModal } from './components/SupportModal.tsx';
@@ -97,12 +99,6 @@ const DirectUpiPremiumView = React.lazy(() =>
 );
 const AdminDashboardView = React.lazy(() =>
   import('./components/AdminDashboardView.tsx').then((m) => ({ default: m.AdminDashboardView }))
-);
-const FounderAboutPage = React.lazy(() =>
-  import('./components/FounderAboutPage.tsx').then((m) => ({ default: m.FounderAboutPage }))
-);
-const PublicLegalPages = React.lazy(() =>
-  import('./components/PublicLegalPages.tsx').then((m) => ({ default: m.PublicLegalPages }))
 );
 const AdvancedLearningHub = React.lazy(() =>
   import('./components/AdvancedLearningHub.tsx').then((m) => ({ default: m.AdvancedLearningHub }))
@@ -201,11 +197,6 @@ function getOrCreateBrowserSessionId(uid: string): { sessionId: string; isNewSes
   }
 }
 
-function isFounderAboutPathname(p: string): boolean {
-  const normalized = (p || '/').replace(/\/+$/, '') || '/';
-  return normalized === '/about-founder';
-}
-
 export default function App() {
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
@@ -223,41 +214,47 @@ export default function App() {
     userId: string;
   } | null>(null);
 
-  const [activeTab, setActiveTab] = useState<NavTab>('home');
-  const [tabHistory, setTabHistory] = useState<NavTab[]>([]);
-  const [language, setLanguage] = useState<LanguageMode>(() => {
-    try {
-      const saved = localStorage.getItem('saathi_language');
-      if (saved === 'en' || saved === 'hi' || saved === 'hinglish') return saved;
-    } catch {
-      // ignore
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    if (typeof window !== 'undefined') {
+      const p = normalizePublicPathname(window.location.pathname);
+      if (p === '/admin') return 'admin';
+      if (p === '/payments') return 'premium';
     }
-    return 'en';
+    return 'home';
   });
+  const [tabHistory, setTabHistory] = useState<NavTab[]>([]);
+  const [language, setLanguage] = useState<LanguageMode>('en');
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [fontScale, setFontScale] = useState<'normal' | 'large'>('normal');
-  const [lowDataMode, setLowDataMode] = useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem(LOW_DATA_KEY);
-      if (stored === '1') return true;
-      if (stored === '0') return false;
-      const nav = navigator as unknown as {
-        connection?: { saveData?: boolean; effectiveType?: string };
-      };
-      return Boolean(nav.connection?.saveData || /2g/i.test(nav.connection?.effectiveType || ''));
-    } catch {
-      return false;
-    }
-  });
-  const [screenThemeId, setScreenThemeId] = useState<string>(() => {
-    try {
-      return localStorage.getItem('saathi_screen_theme') || 'ocean';
-    } catch {
-      return 'ocean';
-    }
-  });
+  const [lowDataMode, setLowDataMode] = useState<boolean>(false);
+  const [screenThemeId, setScreenThemeId] = useState<string>('ocean');
   const [showThemePicker, setShowThemePicker] = useState(false);
   const screenTheme = getScreenTheme(screenThemeId);
+
+  // Sync saved preferences post-mount so initial client render matches SSR 100%
+  useEffect(() => {
+    try {
+      const savedLang = localStorage.getItem('saathi_language');
+      if (savedLang === 'en' || savedLang === 'hi' || savedLang === 'hinglish') {
+        setLanguage(savedLang);
+      }
+      const savedTheme = localStorage.getItem('saathi_screen_theme');
+      if (savedTheme) setScreenThemeId(savedTheme);
+      const storedLowData = localStorage.getItem(LOW_DATA_KEY);
+      if (storedLowData === '1') {
+        setLowDataMode(true);
+      } else if (storedLowData !== '0') {
+        const nav = navigator as unknown as {
+          connection?: { saveData?: boolean; effectiveType?: string };
+        };
+        if (nav.connection?.saveData || /2g/i.test(nav.connection?.effectiveType || '')) {
+          setLowDataMode(true);
+        }
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, []);
 
   // Student profiles & selection
   const [profiles, setProfiles] = useState<StudentAccount[]>(() => {
@@ -338,8 +335,20 @@ export default function App() {
   const [feedbackText, setFeedbackText] = useState('');
 
   // Optional App PIN lock
-  const [appPin, setAppPin] = useState<string | null>(() => localStorage.getItem('saathi_pin'));
-  const [pinLocked, setPinLocked] = useState<boolean>(Boolean(localStorage.getItem('saathi_pin')));
+  const [appPin, setAppPin] = useState<string | null>(() => {
+    try {
+      return typeof window !== 'undefined' ? localStorage.getItem('saathi_pin') : null;
+    } catch {
+      return null;
+    }
+  });
+  const [pinLocked, setPinLocked] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && Boolean(localStorage.getItem('saathi_pin'));
+    } catch {
+      return false;
+    }
+  });
   const [pinEntry, setPinEntry] = useState('');
   const [pinError, setPinError] = useState(false);
 
@@ -426,15 +435,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Keep SEO title, meta description, canonical & OG/Twitter tags synced across routes
+  // Keep SEO title, meta description, robots (index vs noindex), canonical & OG/Twitter tags synced across routes
   useEffect(() => {
-    const seo = getPublicPageSeo(pathname);
+    const norm = normalizePublicPathname(pathname);
+    const showingPublicPage =
+      isPublicBrowseRoute(norm) &&
+      (norm !== '/' || (!studentSession && !adminSession));
+    const seo = getPublicPageSeo(showingPublicPage ? norm : (norm === '/' ? '/dashboard' : norm));
     document.title = seo.title;
     const setAttr = (selector: string, attr: string, val: string) => {
       const el = document.querySelector(selector);
       if (el) el.setAttribute(attr, val);
     };
     setAttr('meta[name="description"]', 'content', seo.description);
+    setAttr('meta[name="robots"]', 'content', showingPublicPage ? seo.robots : 'noindex, nofollow');
     setAttr('link[rel="canonical"]', 'href', seo.canonical);
     setAttr('meta[property="og:type"]', 'content', seo.ogType);
     setAttr('meta[property="og:url"]', 'content', seo.canonical);
@@ -442,7 +456,7 @@ export default function App() {
     setAttr('meta[property="og:description"]', 'content', seo.description);
     setAttr('meta[name="twitter:title"]', 'content', seo.title);
     setAttr('meta[name="twitter:description"]', 'content', seo.description);
-  }, [pathname]);
+  }, [pathname, studentSession, adminSession]);
 
   const navigateToPath = useCallback((targetPath: PublicPagePath) => {
     if (typeof window !== 'undefined') {
@@ -624,10 +638,21 @@ export default function App() {
 
   const fetchBootstrapAndStudent = useCallback(async () => {
     try {
-      const [bootResp, stuResp] = await Promise.all([
-        fetch(apiUrl('/api/bootstrap')),
-        fetch(apiUrl(`/api/student/${encodeURIComponent(currentStudent.id)}`)),
-      ]);
+      const bootHeaders: Record<string, string> = {};
+      if (studentSession?.uid) {
+        bootHeaders['X-Student-Uid'] = studentSession.uid;
+      }
+      if (adminSession?.token) {
+        bootHeaders.Authorization = `Bearer ${adminSession.token}`;
+      }
+      const bootPromise = fetch(apiUrl('/api/bootstrap'), { headers: bootHeaders });
+      const stuPromise = studentSession?.uid
+        ? fetch(apiUrl(`/api/student/${encodeURIComponent(studentSession.uid)}`), {
+            headers: { 'X-Student-Uid': studentSession.uid },
+          })
+        : Promise.resolve(null);
+
+      const [bootResp, stuResp] = await Promise.all([bootPromise, stuPromise]);
       if (bootResp.ok) {
         const boot = (await bootResp.json()) as {
           upiConfig: UpiConfig;
@@ -658,7 +683,7 @@ export default function App() {
           // non-fatal
         }
       }
-      if (stuResp.ok) {
+      if (stuResp && stuResp.ok) {
         const stuData = (await stuResp.json()) as {
           student: StudentAccount | null;
           payments: PaymentRecord[];
@@ -703,7 +728,7 @@ export default function App() {
     } catch {
       // Offline mode continues cleanly with cached curriculum
     }
-  }, [currentStudent.id]);
+  }, [studentSession?.uid, adminSession?.token, applyBootstrapPayload]);
 
   useEffect(() => {
     void fetchBootstrapAndStudent();
@@ -1032,8 +1057,10 @@ export default function App() {
     }
     setStudentSession(null);
     setAdminSession(null);
+    setPayments([]);
     setTabHistory([]);
     setActiveTab('home');
+    navigateToPath('/');
   };
 
   const handleToggleChapterComplete = (id: string) => {
@@ -1101,35 +1128,37 @@ export default function App() {
   const allQas = [...customQas, ...INITIAL_QAS];
   const copy = UI_COPY[language];
 
-  if (isFounderAboutPathname(pathname)) {
-    return (
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-xs font-bold">Loading...</div>}>
-        <FounderAboutPage
-          screenThemeId={screenThemeId}
-          darkMode={darkMode}
-          onToggleDark={() => setDarkMode((d) => !d)}
-          onNavigateHome={() => navigateToPath('/')}
-          onNavigatePath={navigateToPath}
-        />
-      </Suspense>
-    );
-  }
+  const normalizedPath = normalizePublicPathname(pathname);
+  const isAuthenticatedUser = Boolean(studentSession || adminSession);
 
-  if (isDedicatedPublicInfoPath(pathname)) {
+  // Public routes render immediately (SSR-matched, zero auth wall, zero loading blocker):
+  // - /classes, /class-1..12, /samples, /articles, /about, /contact, /privacy-policy, /terms-and-conditions, /disclaimer, /about-founder
+  // - / renders the rich Public Educational Homepage for anonymous visitors & search crawlers, and opens the Student/Admin Dashboard once signed in!
+  if (
+    isPublicBrowseRoute(normalizedPath) &&
+    (normalizedPath !== '/' || !isAuthenticatedUser)
+  ) {
     return (
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-xs font-bold">Loading...</div>}>
-        <PublicLegalPages
-          pathname={pathname}
+      <>
+        <AdSenseManager config={adsenseConfig} />
+        <PublicRouteRenderer
+          pathname={normalizedPath}
           screenThemeId={screenThemeId}
           darkMode={darkMode}
           onToggleDark={() => setDarkMode((d) => !d)}
           onNavigatePath={navigateToPath}
+          isAuthenticated={isAuthenticatedUser}
+          onOpenDashboard={() => {
+            setActiveTab(adminSession ? 'admin' : 'home');
+            navigateToPath('/');
+          }}
+          adsenseConfig={adsenseConfig}
         />
-      </Suspense>
+      </>
     );
   }
 
-  if (!authReady) {
+  if (!authReady && !adminSession) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-sky-50 to-amber-50 dark:from-slate-950 dark:via-indigo-950/60 dark:to-slate-950 flex items-center justify-center p-6">
         <div className="text-center space-y-3">
@@ -1144,7 +1173,7 @@ export default function App() {
     );
   }
 
-  if (!studentSession && !adminSession) {
+  if (normalizedPath === '/login' || (!studentSession && !adminSession)) {
     return (
       <AuthGateway
         language={language}
@@ -1154,10 +1183,12 @@ export default function App() {
         onGoogleLoginComplete={() => {
           setShowNameOnboarding(true);
           setActiveTab('home');
+          navigateToPath('/');
         }}
         onAdminLoginSuccess={(session) => {
           setAdminSession(session);
           setActiveTab('admin');
+          navigateToPath('/');
         }}
         onNavigatePath={navigateToPath}
       />

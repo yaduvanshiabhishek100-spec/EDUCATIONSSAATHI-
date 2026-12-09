@@ -4,7 +4,11 @@ export const OFFICIAL_SOCIAL_LINKS = {
   instagram: 'https://www.instagram.com/educationssaathi?utm_source=qr&hvrq=MW1oYTE2dm5zdHU3Ng==',
 } as const;
 
-const RAW_API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const RAW_API_BASE = (
+  ((import.meta as unknown as { env?: Record<string, string | undefined> })?.env?.VITE_API_BASE_URL || '')
+)
+  .trim()
+  .replace(/\/+$/, '');
 
 export function apiUrl(path: string): string {
   const cleanPath = path.startsWith('/') ? path : `/${path}`;

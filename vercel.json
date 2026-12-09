@@ -12,6 +12,12 @@
         { "key": "Cache-Control", "value": "public, max-age=60, must-revalidate" },
         { "key": "X-Content-Type-Options", "value": "nosniff" }
       ]
+    },
+    {
+      "source": "/(login|dashboard|student|admin|payments)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
     }
   ],
   "rewrites": [
@@ -30,6 +36,90 @@
     {
       "source": "/.well-known/ads.txt",
       "destination": "/api/index?route=/ads.txt"
+    },
+    {
+      "source": "/classes",
+      "destination": "/classes/index.html"
+    },
+    {
+      "source": "/classes/",
+      "destination": "/classes/index.html"
+    },
+    {
+      "source": "/samples",
+      "destination": "/samples/index.html"
+    },
+    {
+      "source": "/samples/",
+      "destination": "/samples/index.html"
+    },
+    {
+      "source": "/articles",
+      "destination": "/articles/index.html"
+    },
+    {
+      "source": "/articles/",
+      "destination": "/articles/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/login/index.html"
+    },
+    {
+      "source": "/login/",
+      "destination": "/login/index.html"
+    },
+    {
+      "source": "/class-1",
+      "destination": "/class-1/index.html"
+    },
+    {
+      "source": "/class-2",
+      "destination": "/class-2/index.html"
+    },
+    {
+      "source": "/class-3",
+      "destination": "/class-3/index.html"
+    },
+    {
+      "source": "/class-4",
+      "destination": "/class-4/index.html"
+    },
+    {
+      "source": "/class-5",
+      "destination": "/class-5/index.html"
+    },
+    {
+      "source": "/class-6",
+      "destination": "/class-6/index.html"
+    },
+    {
+      "source": "/class-7",
+      "destination": "/class-7/index.html"
+    },
+    {
+      "source": "/class-8",
+      "destination": "/class-8/index.html"
+    },
+    {
+      "source": "/class-9",
+      "destination": "/class-9/index.html"
+    },
+    {
+      "source": "/class-10",
+      "destination": "/class-10/index.html"
+    },
+    {
+      "source": "/class-11",
+      "destination": "/class-11/index.html"
+    },
+    {
+      "source": "/class-12",
+      "destination": "/class-12/index.html"
+    },
+    {
+      "source": "/class/:num",
+      "destination": "/class-:num/index.html"
     },
     {
       "source": "/about-founder",
@@ -80,7 +170,7 @@
       "destination": "/disclaimer/index.html"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|about-founder(?:/|$)|about(?:/|$)|contact(?:/|$)|privacy-policy(?:/|$)|terms-and-conditions(?:/|$)|disclaimer(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|Ads\\.txt|\\.well-known/ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
+      "source": "/((?!api/|assets/|src/assets/|classes(?:/|$)|samples(?:/|$)|articles(?:/|$)|login(?:/|$)|class-\\d{1,2}(?:/|$)|class/\\d{1,2}(?:/|$)|about-founder(?:/|$)|about(?:/|$)|contact(?:/|$)|privacy-policy(?:/|$)|terms-and-conditions(?:/|$)|disclaimer(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|Ads\\.txt|\\.well-known/ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
       "destination": "/index.html"
     }
   ]

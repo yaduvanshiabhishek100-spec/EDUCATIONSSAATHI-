@@ -13,6 +13,12 @@ import {
   formatAiBrainPackToText,
   stripRawMarkdownSigns,
 } from './src/data/aiBrainKnowledge.ts';
+import {
+  getAllSitemapUrls,
+  isPrivateNoindexRoute,
+  isPublicBrowseRoute,
+  normalizePublicPathname,
+} from './src/lib/publicPagesSeo.ts';
 
 dotenv.config();
 
@@ -1403,6 +1409,27 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
   (req as Request & { adminRole?: string }).adminRole = payload.role;
   next();
+}
+
+function getAuthenticatedAdminRole(req: Request): string | null {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const payload = verifyToken(authHeader.slice(7).trim());
+  return payload?.role || null;
+}
+
+function getRequestStudentUid(req: Request): string | null {
+  const raw = req.headers['x-student-uid'];
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof val !== 'string') return null;
+  const clean = val.trim().slice(0, 64);
+  return clean.length >= 3 ? clean : null;
+}
+
+function hasStudentOrAdminAccess(req: Request, targetStudentId: string): boolean {
+  if (getAuthenticatedAdminRole(req)) return true;
+  const reqUid = getRequestStudentUid(req);
+  return Boolean(reqUid && reqUid === targetStudentId);
 }
 
 function validateImageDataUrl(val: unknown): string | null {
@@ -3197,7 +3224,7 @@ export function createApiApp(): express.Express {
       res.setHeader('Access-Control-Allow-Origin', '*');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Student-Uid');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -3205,19 +3232,58 @@ export function createApiApp(): express.Express {
     next();
   });
 
-  // Public bootstrap payload (short private cache helps slow rural connections reload cleanly)
-  app.get('/api/bootstrap', (_req, res) => {
+  // Public bootstrap payload (strips locked paid content for unauthenticated visitors/crawlers)
+  app.get('/api/bootstrap', (req, res) => {
     res.setHeader('Cache-Control', 'private, max-age=20');
+    const isAdminReq = Boolean(getAuthenticatedAdminRole(req));
+    const reqUid = getRequestStudentUid(req);
+    const matchedStudent = reqUid ? store.students.find((s) => s.id === reqUid) : undefined;
+    const isVerifiedPremiumStudent = Boolean(matchedStudent?.isPremium && !matchedStudent?.blocked);
+    const unlockedIds = new Set(matchedStudent?.unlockedBatchIds || []);
+
+    const safeBatches = store.batches
+      .filter((b) => b.active)
+      .map((b) => {
+        const batchUnlocked = isAdminReq || isVerifiedPremiumStudent || unlockedIds.has(b.id);
+        return {
+          ...b,
+          materials: (b.materials || []).map((m) =>
+            m.isFreeDemo || batchUnlocked
+              ? m
+              : {
+                  ...m,
+                  content: 'Locked Premium Resource — Sign in and verify enrollment to access full content.',
+                  resourceUrl: undefined,
+                }
+          ),
+        };
+      });
+
+    const filterPublicItems = <T extends Record<string, unknown>>(items: T[]): T[] =>
+      items.map((item) => {
+        if (!item.isPremium || isAdminReq || isVerifiedPremiumStudent) return item;
+        return {
+          ...item,
+          keyPoints: [],
+          keyPointsHi: [],
+          formulas: [],
+          importantQuestions: [],
+          questions: [],
+          answer: 'Locked Premium Content — Sign in with an active plan to view full answer.',
+          answerHi: 'लॉक्ड प्रीमियम सामग्री — पूरा उत्तर देखने के लिए साइन इन करें।',
+        };
+      });
+
     res.json({
       upiConfig: store.upiConfig,
       plans: store.plans,
-      batches: store.batches.filter((b) => b.active),
+      batches: safeBatches,
       banners: store.banners.filter((b) => b.active),
       notifications: store.notifications.slice(0, 20),
-      customNotes: store.customNotes,
-      customPyqs: store.customPyqs,
-      customMcqs: store.customMcqs,
-      customQas: store.customQas,
+      customNotes: filterPublicItems(store.customNotes),
+      customPyqs: filterPublicItems(store.customPyqs),
+      customMcqs: filterPublicItems(store.customMcqs),
+      customQas: filterPublicItems(store.customQas),
       featureControls: store.featureControls,
       adsenseConfig: store.adsenseConfig,
       featuredCoupons: store.coupons.filter((c) => c.active).map((c) => ({ code: c.code, label: c.label, discountPercent: c.discountPercent })),
@@ -3232,9 +3298,13 @@ export function createApiApp(): express.Express {
     });
   });
 
-  // Student account & payment status
+  // Student account & payment status (protected: requires matching authenticated student UID or Admin Bearer token)
   app.get('/api/student/:id', (req, res) => {
     const id = String(req.params.id || '').slice(0, 64);
+    if (!hasStudentOrAdminAccess(req, id)) {
+      res.status(401).json({ error: 'Student or Admin authentication required.' });
+      return;
+    }
     const student = store.students.find((s) => s.id === id) || null;
     const payments = store.payments.filter((p) => p.studentId === id);
     res.json({ student, payments });
@@ -5516,9 +5586,13 @@ export function createApiApp(): express.Express {
     };
   }
 
-  // Student telemetry & progress
+  // Student telemetry & progress (protected: requires matching authenticated student UID or Admin token)
   app.get('/api/student/:id/telemetry', (req, res) => {
     const id = String(req.params.id || '').slice(0, 64);
+    if (!hasStudentOrAdminAccess(req, id)) {
+      res.status(401).json({ error: 'Student or Admin authentication required.' });
+      return;
+    }
     res.json(computeStudentTelemetry(id));
   });
 
@@ -6622,22 +6696,13 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
     const baseUrl = rawHost.includes('educationssaathi.ai.studio')
       ? 'https://educationssaathi.ai.studio'
       : 'https://educationssaathi.vercel.app';
-    const urls = [
-      { loc: '/', lastmod: '2026-12-08', changefreq: 'daily', priority: '1.0' },
-      { loc: '/about', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.9' },
-      { loc: '/contact', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
-      { loc: '/privacy-policy', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.7' },
-      { loc: '/terms-and-conditions', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.7' },
-      { loc: '/disclaimer', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.7' },
-      { loc: '/about-founder', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.9' },
-      { loc: '/llms.txt', lastmod: '2026-12-08', changefreq: 'weekly', priority: '0.8' },
-    ];
+    const urls = getAllSitemapUrls();
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
       ...urls.map(
         (u) =>
-          `  <url>\n    <loc>${baseUrl}${u.loc}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+          `  <url>\n    <loc>${baseUrl}${u.loc}</loc>\n    <lastmod>2026-12-08</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
       ),
       '</urlset>',
       '',
@@ -6652,53 +6717,139 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
   return app;
 }
 
-const STATIC_PUBLIC_PAGE_DIRS = [
-  'about-founder',
-  'about',
-  'contact',
-  'privacy-policy',
-  'terms-and-conditions',
-  'disclaimer',
-] as const;
+function shouldRenderSsrPath(reqPath: string): boolean {
+  if (!reqPath || reqPath.startsWith('/api/') || reqPath.startsWith('/assets/') || reqPath.startsWith('/src/') || reqPath.startsWith('/@')) {
+    return false;
+  }
+  if (/\.[a-zA-Z0-9]{2,8}$/.test(reqPath)) {
+    return false;
+  }
+  const norm = normalizePublicPathname(reqPath);
+  return isPublicBrowseRoute(norm) || isPrivateNoindexRoute(norm);
+}
+
+function applyRuntimeAdSenseAndHost(
+  html: string,
+  normPath: string,
+  canonicalBase: string,
+  adsenseConfig: StoreData['adsenseConfig'],
+  isPrivate: boolean
+): string {
+  let out = html;
+  const canonicalUrl = `${canonicalBase.replace(/\/+$/, '')}${normPath === '/' ? '/' : normPath}`;
+  out = out.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, () => `<link rel="canonical" href="${canonicalUrl}" />`);
+  out = out.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, () => `<meta property="og:url" content="${canonicalUrl}" />`);
+
+  const pubIdRaw = (adsenseConfig?.publisherId || 'ca-pub-7095445108398286').trim().toLowerCase();
+  const validPubId = /^ca-pub-\d{10,20}$/.test(pubIdRaw) ? pubIdRaw : 'ca-pub-7095445108398286';
+  out = out.replace(
+    /<meta\s+name="google-adsense-account"\s+content="[^"]*"\s*\/?>/i,
+    () => `<meta name="google-adsense-account" content="${validPubId}" />`
+  );
+  out = out.replace(
+    /<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi,
+    ''
+  );
+  const shouldInjectAdSense = Boolean(
+    !isPrivate &&
+      adsenseConfig &&
+      adsenseConfig.enabled &&
+      adsenseConfig.autoAdsEnabled &&
+      adsenseConfig.approvalStatus === 'ready_approved' &&
+      /^ca-pub-\d{10,20}$/.test(pubIdRaw)
+  );
+  if (shouldInjectAdSense) {
+    out = out.replace(
+      /<\/head>/i,
+      () =>
+        `    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${validPubId}" crossorigin="anonymous"></script>\n  </head>`
+    );
+  }
+  if (isPrivate) {
+    out = out.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="robots" content="noindex, nofollow" />`);
+  }
+  return out;
+}
 
 async function startServer() {
   const app = createApiApp();
 
-  // Mount Vite dev middleware or serve static production bundle
+  // Mount Vite dev middleware or serve prerendered production bundle
   if (process.env.NODE_ENV !== 'production') {
+    const { renderFullDocumentHtml } = await import('./src/ssr/renderPublicRoute.tsx');
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
-    for (const dirName of STATIC_PUBLIC_PAGE_DIRS) {
-      app.get([`/${dirName}`, `/${dirName}/`], async (req, res, next) => {
-        try {
-          const htmlPath = path.resolve(process.cwd(), dirName, 'index.html');
-          const template = fs.readFileSync(htmlPath, 'utf-8');
-          const transformed = await vite.transformIndexHtml(req.originalUrl, template);
-          res.status(200).set({ 'Content-Type': 'text/html' }).end(transformed);
-        } catch (err) {
-          next(err);
+
+    app.get('*', async (req, res, next) => {
+      try {
+        if (!shouldRenderSsrPath(req.path)) {
+          next();
+          return;
         }
-      });
-    }
+        const norm = normalizePublicPathname(req.path);
+        const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+        const canonicalBase = rawHost.includes('educationssaathi.ai.studio')
+          ? 'https://educationssaathi.ai.studio'
+          : 'https://educationssaathi.vercel.app';
+        const templatePath = path.resolve(process.cwd(), 'index.html');
+        const templateHtml = fs.readFileSync(templatePath, 'utf-8');
+        const ssrHtml = renderFullDocumentHtml({
+          templateHtml,
+          rawPathname: req.path,
+          canonicalBase,
+          adsenseConfig: store.adsenseConfig,
+        });
+        const transformed = await vite.transformIndexHtml(req.originalUrl, ssrHtml);
+        if (isPrivateNoindexRoute(norm)) {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        }
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(transformed);
+      } catch (err) {
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    for (const dirName of STATIC_PUBLIC_PAGE_DIRS) {
-      app.get([`/${dirName}`, `/${dirName}/`], (_req, res) => {
-        const pageHtml = path.resolve(distPath, dirName, 'index.html');
-        if (fs.existsSync(pageHtml)) {
-          res.sendFile(pageHtml);
-          return;
+    app.use(express.static(distPath, { index: false, redirect: false }));
+
+    app.get('*', (req, res) => {
+      const norm = normalizePublicPathname(req.path);
+      const isPrivate = isPrivateNoindexRoute(norm);
+      const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+      const canonicalBase = rawHost.includes('educationssaathi.ai.studio')
+        ? 'https://educationssaathi.ai.studio'
+        : 'https://educationssaathi.vercel.app';
+
+      const candidatePaths: string[] = [];
+      if (isPrivate) {
+        candidatePaths.push(path.resolve(distPath, 'login', 'index.html'));
+      } else if (norm !== '/' && isPublicBrowseRoute(norm)) {
+        candidatePaths.push(path.resolve(distPath, norm.replace(/^\/+/, ''), 'index.html'));
+      }
+      candidatePaths.push(path.resolve(distPath, 'index.html'));
+
+      const targetFile = candidatePaths.find((p) => fs.existsSync(p));
+      if (targetFile) {
+        const html = fs.readFileSync(targetFile, 'utf-8');
+        const renderedHtml = applyRuntimeAdSenseAndHost(
+          html,
+          norm,
+          canonicalBase,
+          store.adsenseConfig,
+          isPrivate
+        );
+        if (isPrivate) {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         }
-        res.sendFile(path.resolve(distPath, 'index.html'));
-      });
-    }
-    app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distPath, 'index.html'));
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(renderedHtml);
+        return;
+      }
+      res.status(404).send('Build output not found. Please run npm run build.');
     });
   }
 

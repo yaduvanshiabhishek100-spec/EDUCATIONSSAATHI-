@@ -17,6 +17,9 @@
 - **Official Contact Email**: krkumod449@gmail.com
 - **Website 1**: https://educationssaathi.ai.studio/
 - **Website 2**: https://educationssaathi.vercel.app/
+- **Classes 1–12 Directory**: https://educationssaathi.vercel.app/classes (Individual pages: /class-1 through /class-12)
+- **Free Sample Notes & Interactive MCQs**: https://educationssaathi.vercel.app/samples
+- **Study Guides & Educational Articles**: https://educationssaathi.vercel.app/articles
 - **About Us**: https://educationssaathi.vercel.app/about
 - **Contact Us**: https://educationssaathi.vercel.app/contact
 - **Privacy Policy**: https://educationssaathi.vercel.app/privacy-policy

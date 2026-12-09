@@ -94,7 +94,9 @@ export const AdvancedLearningHub: React.FC<AdvancedLearningHubProps> = ({
 
   const refreshTelemetry = useCallback(async () => {
     try {
-      const resp = await fetch(apiUrl(`/api/student/${encodeURIComponent(student.id)}/telemetry`));
+      const resp = await fetch(apiUrl(`/api/student/${encodeURIComponent(student.id)}/telemetry`), {
+        headers: { 'X-Student-Uid': student.id },
+      });
       if (resp.ok) {
         const data = (await resp.json()) as StudentTelemetryPayload;
         setTelemetry(data);
