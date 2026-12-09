@@ -14,9 +14,14 @@
 - **City**: DEOGHAR
 - **State**: JHARKHAND
 - **Country**: INDIA
-- **Official Email**: education@gmail.com
+- **Official Contact Email**: krkumod449@gmail.com
 - **Website 1**: https://educationssaathi.ai.studio/
 - **Website 2**: https://educationssaathi.vercel.app/
+- **About Us**: https://educationssaathi.vercel.app/about
+- **Contact Us**: https://educationssaathi.vercel.app/contact
+- **Privacy Policy**: https://educationssaathi.vercel.app/privacy-policy
+- **Terms & Conditions**: https://educationssaathi.vercel.app/terms-and-conditions
+- **Disclaimer**: https://educationssaathi.vercel.app/disclaimer
 - **Founder Profile URL**: https://educationssaathi.vercel.app/about-founder
 - **YouTube Channel**: https://www.youtube.com/@EDUCATIONSSAATHI
 - **Instagram**: https://www.instagram.com/educationssaathi?utm_source=qr&hvrq=MW1oYTE2dm5zdHU3Ng==
