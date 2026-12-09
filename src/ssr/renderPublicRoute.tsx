@@ -242,6 +242,7 @@ export function renderFullDocumentHtml({
     ? renderToString(
         React.createElement(PublicRouteRenderer, {
           pathname: norm,
+          onToggleDark: () => {},
           adsenseConfig,
         })
       )
@@ -307,15 +308,25 @@ export function renderFullDocumentHtml({
     () => `<script type="application/ld+json">\n${escapeJsonLd(jsonLd)}\n    </script>`
   );
 
-  // Cleanly strip any prior AdSense script and inject only when enabled + approved on public routes
+  // Cleanly strip any prior AdSense / initial config scripts and inject current state
+  html = html.replace(
+    /<script[^>]*id="initial-adsense-config"[^>]*>[\s\S]*?<\/script>\s*/gi,
+    ''
+  );
   html = html.replace(
     /<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi,
     ''
   );
+  const safeAdConfigJson = adsenseConfig ? JSON.stringify(adsenseConfig).replace(/</g, '\\u003c') : 'null';
+  const headInjections: string[] = [
+    `    <script id="initial-adsense-config">window.__INITIAL_ADSENSE_CONFIG__=${safeAdConfigJson};</script>`,
+  ];
   if (shouldInjectLiveAdSenseScript) {
-    const adScriptTag = `    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${escapeAttr(validPubId)}" crossorigin="anonymous"></script>\n  </head>`;
-    html = html.replace(/<\/head>/i, () => adScriptTag);
+    headInjections.push(
+      `    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${escapeAttr(validPubId)}" crossorigin="anonymous"></script>`
+    );
   }
+  html = html.replace(/<\/head>/i, () => `${headInjections.join('\n')}\n  </head>`);
 
   html = html.replace(
     /<div\s+id="root"(?:\s[^>]*)?>(?:<!--ssr-outlet-->|[\s\S]*?)<\/div>/i,

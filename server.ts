@@ -6747,9 +6747,17 @@ function applyRuntimeAdSenseAndHost(
     () => `<meta name="google-adsense-account" content="${validPubId}" />`
   );
   out = out.replace(
+    /<script[^>]*id="initial-adsense-config"[^>]*>[\s\S]*?<\/script>\s*/gi,
+    ''
+  );
+  out = out.replace(
     /<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi,
     ''
   );
+  const safeAdConfigJson = adsenseConfig ? JSON.stringify(adsenseConfig).replace(/</g, '\\u003c') : 'null';
+  const headInjections: string[] = [
+    `    <script id="initial-adsense-config">window.__INITIAL_ADSENSE_CONFIG__=${safeAdConfigJson};</script>`,
+  ];
   const shouldInjectAdSense = Boolean(
     !isPrivate &&
       adsenseConfig &&
@@ -6759,12 +6767,11 @@ function applyRuntimeAdSenseAndHost(
       /^ca-pub-\d{10,20}$/.test(pubIdRaw)
   );
   if (shouldInjectAdSense) {
-    out = out.replace(
-      /<\/head>/i,
-      () =>
-        `    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${validPubId}" crossorigin="anonymous"></script>\n  </head>`
+    headInjections.push(
+      `    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${validPubId}" crossorigin="anonymous"></script>`
     );
   }
+  out = out.replace(/<\/head>/i, () => `${headInjections.join('\n')}\n  </head>`);
   if (isPrivate) {
     out = out.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, () => `<meta name="robots" content="noindex, nofollow" />`);
   }

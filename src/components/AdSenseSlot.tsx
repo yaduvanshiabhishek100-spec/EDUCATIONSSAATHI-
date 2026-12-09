@@ -52,14 +52,13 @@ export const AdSenseSlot: React.FC<AdSenseSlotProps> = ({
   adsenseConfig,
   className = '',
 }) => {
-  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(false);
   const pushedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onResize = () => setIsMobileViewport(window.innerWidth < 768);
+    onResize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);

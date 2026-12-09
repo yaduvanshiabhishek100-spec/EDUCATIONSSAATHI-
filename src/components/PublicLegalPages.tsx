@@ -1041,7 +1041,7 @@ export const PublicLegalPages: React.FC<PublicLegalPagesProps> = ({
       <footer className="max-w-5xl w-full mx-auto px-3 sm:px-6 py-7 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs text-slate-500 dark:text-slate-400">
         <div className="flex flex-col md:flex-row items-center justify-between gap-3">
           <p className="text-center md:text-left">
-            © {new Date().getFullYear()} EDUCATIONSSAATHI / EDUPLAY PREMIUM · Contact:{' '}
+            © 2026 EDUCATIONSSAATHI / EDUPLAY PREMIUM · Contact:{' '}
             <a
               href={`mailto:${OFFICIAL_CONTACT_EMAIL}`}
               className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"

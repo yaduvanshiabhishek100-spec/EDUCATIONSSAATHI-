@@ -286,7 +286,16 @@ export default function App() {
   const [customMcqs, setCustomMcqs] = useState<McqQuestion[]>([]);
   const [customQas, setCustomQas] = useState<QaItem[]>([]);
   const [featureControls, setFeatureControls] = useState<FeatureControlConfig>(DEFAULT_FEATURE_CONTROLS);
-  const [adsenseConfig, setAdsenseConfig] = useState<AdSenseConfig>(DEFAULT_ADSENSE_CONFIG);
+  const [adsenseConfig, setAdsenseConfig] = useState<AdSenseConfig>(() => {
+    if (typeof window !== 'undefined') {
+      const preloaded = (window as unknown as { __INITIAL_ADSENSE_CONFIG__?: AdSenseConfig | null })
+        .__INITIAL_ADSENSE_CONFIG__;
+      if (preloaded && typeof preloaded === 'object' && typeof preloaded.publisherId === 'string') {
+        return preloaded;
+      }
+    }
+    return DEFAULT_ADSENSE_CONFIG;
+  });
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
 
   // Learning & offline state
