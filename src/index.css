@@ -10,11 +10,43 @@
 
   html {
     font-family: var(--font-sans);
+    font-size: 16.75px;
     scroll-behavior: smooth;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, h4, .font-display {
+  @media (min-width: 640px) {
+    html {
+      font-size: 17.5px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 18px;
+    }
+  }
+
+  body {
+    font-weight: 500;
+    line-height: 1.62;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6, .font-display {
     font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+
+  p, li, td, th, dd, dt {
+    font-weight: 500;
+  }
+
+  button, label, input, select, textarea {
+    font-weight: 600;
   }
 
   .font-mono {

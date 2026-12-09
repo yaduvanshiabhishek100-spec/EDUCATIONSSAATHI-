@@ -40,7 +40,47 @@
       "destination": "/about-founder/index.html"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|about-founder(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|Ads\\.txt|\\.well-known/ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
+      "source": "/about",
+      "destination": "/about/index.html"
+    },
+    {
+      "source": "/about/",
+      "destination": "/about/index.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact/index.html"
+    },
+    {
+      "source": "/contact/",
+      "destination": "/contact/index.html"
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy-policy/index.html"
+    },
+    {
+      "source": "/privacy-policy/",
+      "destination": "/privacy-policy/index.html"
+    },
+    {
+      "source": "/terms-and-conditions",
+      "destination": "/terms-and-conditions/index.html"
+    },
+    {
+      "source": "/terms-and-conditions/",
+      "destination": "/terms-and-conditions/index.html"
+    },
+    {
+      "source": "/disclaimer",
+      "destination": "/disclaimer/index.html"
+    },
+    {
+      "source": "/disclaimer/",
+      "destination": "/disclaimer/index.html"
+    },
+    {
+      "source": "/((?!api/|assets/|src/assets/|about-founder(?:/|$)|about(?:/|$)|contact(?:/|$)|privacy-policy(?:/|$)|terms-and-conditions(?:/|$)|disclaimer(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|Ads\\.txt|\\.well-known/ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
       "destination": "/index.html"
     }
   ]

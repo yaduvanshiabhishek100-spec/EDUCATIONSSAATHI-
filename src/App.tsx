@@ -44,10 +44,16 @@ import {
   updateFirestoreStudentPrefs,
 } from './firebase.ts';
 import { apiUrl } from './lib/api.ts';
+import {
+  getPublicPageSeo,
+  isDedicatedPublicInfoPath,
+  type PublicPagePath,
+} from './lib/publicPagesSeo.ts';
 import { AuthGateway } from './components/AuthGateway.tsx';
 import { HomeHub, type HubCategoryFilter, type LastLearningActivity } from './components/HomeHub.tsx';
 import { SupportModal } from './components/SupportModal.tsx';
 import { SocialLinksBar } from './components/SocialLinksBar.tsx';
+import { PublicLegalFooterLinks } from './components/PublicLegalFooterLinks.tsx';
 import { AdSenseManager } from './components/AdSenseManager.tsx';
 import { AdSenseSlot } from './components/AdSenseSlot.tsx';
 import { DEFAULT_ADSENSE_CONFIG } from './components/AdminAdSensePanel.tsx';
@@ -94,6 +100,9 @@ const AdminDashboardView = React.lazy(() =>
 );
 const FounderAboutPage = React.lazy(() =>
   import('./components/FounderAboutPage.tsx').then((m) => ({ default: m.FounderAboutPage }))
+);
+const PublicLegalPages = React.lazy(() =>
+  import('./components/PublicLegalPages.tsx').then((m) => ({ default: m.PublicLegalPages }))
 );
 const AdvancedLearningHub = React.lazy(() =>
   import('./components/AdvancedLearningHub.tsx').then((m) => ({ default: m.AdvancedLearningHub }))
@@ -191,20 +200,6 @@ function getOrCreateBrowserSessionId(uid: string): { sessionId: string; isNewSes
     return { sessionId: `sess_${cleanUid}_${Date.now()}`, isNewSession: true };
   }
 }
-
-const FOUNDER_ABOUT_SEO = {
-  title: 'About the Founder — Abhishek Yadav | EDUCATIONSSAATHI',
-  description:
-    'Learn about Abhishek Yadav, founder of EDUCATIONSSAATHI / EDUPLAY PREMIUM, an educational platform for students from Class 1 to Class 12.',
-  canonical: 'https://educationssaathi.vercel.app/about-founder',
-};
-
-const HOME_SEO = {
-  title: 'EDUCATIONSSAATHI | EDUPLAY PREMIUM — Classes 1–12 Learning',
-  description:
-    'EDUCATIONSSAATHI / EDUPLAY PREMIUM offers Class 1–12 NCERT notes, PYQs, MCQs, formulas, and AI doubt solving in Hindi and English.',
-  canonical: 'https://educationssaathi.vercel.app/',
-};
 
 function isFounderAboutPathname(p: string): boolean {
   const normalized = (p || '/').replace(/\/+$/, '') || '/';
@@ -433,7 +428,7 @@ export default function App() {
 
   // Keep SEO title, meta description, canonical & OG/Twitter tags synced across routes
   useEffect(() => {
-    const seo = isFounderAboutPathname(pathname) ? FOUNDER_ABOUT_SEO : HOME_SEO;
+    const seo = getPublicPageSeo(pathname);
     document.title = seo.title;
     const setAttr = (selector: string, attr: string, val: string) => {
       const el = document.querySelector(selector);
@@ -441,6 +436,7 @@ export default function App() {
     };
     setAttr('meta[name="description"]', 'content', seo.description);
     setAttr('link[rel="canonical"]', 'href', seo.canonical);
+    setAttr('meta[property="og:type"]', 'content', seo.ogType);
     setAttr('meta[property="og:url"]', 'content', seo.canonical);
     setAttr('meta[property="og:title"]', 'content', seo.title);
     setAttr('meta[property="og:description"]', 'content', seo.description);
@@ -448,7 +444,7 @@ export default function App() {
     setAttr('meta[name="twitter:description"]', 'content', seo.description);
   }, [pathname]);
 
-  const navigateToPath = useCallback((targetPath: '/' | '/about-founder') => {
+  const navigateToPath = useCallback((targetPath: PublicPagePath) => {
     if (typeof window !== 'undefined') {
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
@@ -1113,6 +1109,21 @@ export default function App() {
           darkMode={darkMode}
           onToggleDark={() => setDarkMode((d) => !d)}
           onNavigateHome={() => navigateToPath('/')}
+          onNavigatePath={navigateToPath}
+        />
+      </Suspense>
+    );
+  }
+
+  if (isDedicatedPublicInfoPath(pathname)) {
+    return (
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-xs font-bold">Loading...</div>}>
+        <PublicLegalPages
+          pathname={pathname}
+          screenThemeId={screenThemeId}
+          darkMode={darkMode}
+          onToggleDark={() => setDarkMode((d) => !d)}
+          onNavigatePath={navigateToPath}
         />
       </Suspense>
     );
@@ -1148,6 +1159,7 @@ export default function App() {
           setAdminSession(session);
           setActiveTab('admin');
         }}
+        onNavigatePath={navigateToPath}
       />
     );
   }
@@ -1386,7 +1398,7 @@ export default function App() {
   return (
     <div
       className={`min-h-screen ${screenTheme.appBg} text-slate-900 dark:text-slate-100 transition-colors pb-20 md:pb-10 ${
-        fontScale === 'large' ? 'text-[17px]' : 'text-[15px]'
+        fontScale === 'large' ? 'text-lg' : 'text-base'
       }`}
     >
       <AdSenseManager config={adsenseConfig} />
@@ -1737,7 +1749,13 @@ export default function App() {
       )}
 
       {/* Main Content Container */}
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
+      <main
+        className={`${
+          ['ai', 'library', 'practice', 'advanced', 'features'].includes(activeTab)
+            ? 'w-full max-w-[1600px]'
+            : 'max-w-7xl'
+        } mx-auto px-3 sm:px-6 py-6 sm:py-8`}
+      >
         {activeTab !== 'admin' && (
           <AdSenseSlot placement="header" adsenseConfig={adsenseConfig} className="mb-6 mt-0" />
         )}
@@ -2079,20 +2097,15 @@ export default function App() {
 
       {/* Clean Editorial Footer */}
       <footer className="max-w-7xl mx-auto px-3 sm:px-6 py-8 border-t border-slate-200 dark:border-slate-800 space-y-4 text-xs text-slate-500 dark:text-slate-400 no-print">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-center sm:text-left">© {new Date().getFullYear()} Educations Saathi · Class 1–12 Bilingual Study Platform (Science · Commerce · Arts)</p>
-          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
+          <p className="text-center lg:text-left">© {new Date().getFullYear()} Educations Saathi · Class 1–12 Bilingual Study Platform (Science · Commerce · Arts)</p>
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
             {featureControls.modules.whatsappSupport !== 'disabled' && (
               <button type="button" onClick={() => setShowSupportModal(true)} className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">
                 WhatsApp Support
               </button>
             )}
-            <button type="button" onClick={() => setInfoModal('about')} className="hover:underline cursor-pointer">
-              About Us
-            </button>
-            <button type="button" onClick={() => setInfoModal('privacy')} className="hover:underline cursor-pointer">
-              Privacy &amp; Terms
-            </button>
+            <PublicLegalFooterLinks currentPath={pathname} onNavigatePath={navigateToPath} />
             <button type="button" onClick={() => setInfoModal('feedback')} className="hover:underline cursor-pointer">
               Help &amp; Feedback
             </button>

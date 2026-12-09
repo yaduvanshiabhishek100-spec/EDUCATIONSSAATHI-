@@ -166,11 +166,11 @@ const InteractivePracticePanel: React.FC<InteractivePracticePanelProps> = ({
                 </span>
               </div>
 
-              <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
+              <p className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-relaxed">
                 {qText}
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {opts.map((opt, optIdx) => {
                   const isPicked = picked === optIdx;
                   const isRightOpt = optIdx === q.correctIndex;
@@ -179,13 +179,13 @@ const InteractivePracticePanel: React.FC<InteractivePracticePanelProps> = ({
                   if (showResult) {
                     if (isRightOpt) {
                       style =
-                        'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold';
+                        'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-bold';
                     } else if (isPicked && !isRightOpt) {
                       style =
                         'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200';
                     }
                   } else if (isPicked) {
-                    style = 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 font-semibold';
+                    style = 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 font-bold';
                   }
 
                   return (
@@ -193,9 +193,9 @@ const InteractivePracticePanel: React.FC<InteractivePracticePanelProps> = ({
                       key={optIdx}
                       type="button"
                       onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
-                      className={`p-2.5 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-start gap-2 ${style}`}
+                      className={`p-3 rounded-xl border text-left text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-start gap-2 ${style}`}
                     >
-                      <span className="font-bold shrink-0">{String.fromCharCode(65 + optIdx)}.</span>
+                      <span className="font-extrabold shrink-0">{String.fromCharCode(65 + optIdx)}.</span>
                       <span className="min-w-0 break-words">{opt}</span>
                     </button>
                   );
@@ -204,13 +204,13 @@ const InteractivePracticePanel: React.FC<InteractivePracticePanelProps> = ({
 
               {showResult && (
                 <div
-                  className={`p-2.5 rounded-xl text-xs leading-relaxed ${
+                  className={`p-3 rounded-xl text-xs sm:text-sm font-medium leading-relaxed ${
                     isAnswered && !isCorrect
                       ? 'bg-rose-50/70 dark:bg-rose-950/20 text-rose-900 dark:text-rose-200 border border-rose-200 dark:border-rose-900'
                       : 'bg-emerald-50/70 dark:bg-emerald-950/20 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-900'
                   }`}
                 >
-                  <span className="font-bold">
+                  <span className="font-extrabold">
                     {medium === 'hi' ? 'स्पष्टीकरण:' : 'Explanation:'}
                   </span>{' '}
                   {expText}
@@ -680,10 +680,10 @@ export const StudentPaidBatchesSection: React.FC<StudentPaidBatchesSectionProps>
         </div>
       )}
 
-      {/* Enrolled Batch Classroom Modal */}
+      {/* Enrolled Batch Classroom Modal (Full-Screen) */}
       {classroomBatch && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-          <div className="w-full max-w-5xl max-h-[92vh] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-white dark:bg-slate-900 flex flex-col">
+          <div className="w-full h-full bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
             <div className={`p-4 sm:p-5 bg-gradient-to-r ${classroomBatch.accentGradient} text-white flex items-center justify-between gap-3`}>
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
@@ -935,7 +935,7 @@ export const StudentPaidBatchesSection: React.FC<StudentPaidBatchesSectionProps>
                                   <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                                     Page {i + 1} of 10
                                   </p>
-                                  <div className="whitespace-pre-wrap text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                                  <div className="whitespace-pre-wrap text-sm sm:text-base font-medium leading-relaxed text-slate-800 dark:text-slate-200">
                                     {pg}
                                   </div>
                                 </div>
@@ -944,7 +944,7 @@ export const StudentPaidBatchesSection: React.FC<StudentPaidBatchesSectionProps>
                           </div>
                         ) : (
                           <div className="space-y-3">
-                            <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+                            <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-3">
                               <div className="flex items-center justify-between text-xs font-bold text-indigo-600 dark:text-indigo-400">
                                 <span>
                                   Page {notePageIdx + 1} of{' '}
@@ -952,7 +952,7 @@ export const StudentPaidBatchesSection: React.FC<StudentPaidBatchesSectionProps>
                                 </span>
                                 <span>{vaultMedium === 'hi' ? 'हिन्दी माध्यम' : 'English Medium'}</span>
                               </div>
-                              <div className="whitespace-pre-wrap text-xs sm:text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                              <div className="whitespace-pre-wrap text-sm sm:text-base font-medium leading-relaxed text-slate-800 dark:text-slate-200">
                                 {(vaultMedium === 'hi' ? selectedPack.pagesHi : selectedPack.pagesEn)[
                                   notePageIdx
                                 ] || ''}
@@ -1243,10 +1243,10 @@ export const StudentPaidBatchesSection: React.FC<StudentPaidBatchesSectionProps>
         </div>
       )}
 
-      {/* Free Demo Preview Modal */}
+      {/* Free Demo Preview Modal (Full-Screen) */}
       {demoBatch && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-          <div className="w-full max-w-3xl max-h-[90vh] rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-white dark:bg-slate-900 flex flex-col">
+          <div className="w-full h-full bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
             <div className={`p-4 sm:p-5 bg-gradient-to-r ${demoBatch.accentGradient} text-white flex items-center justify-between gap-3`}>
               <div className="flex items-center gap-2.5 min-w-0">
                 <button

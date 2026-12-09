@@ -4,6 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import dotenv from 'dotenv';
+import nodemailer from 'nodemailer';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { CLASS_9_TO_12_PACKS } from './src/data/class9to12StudyPack.ts';
 import {
@@ -6359,6 +6360,208 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
     });
   });
 
+  const OFFICIAL_CONTACT_EMAIL = 'krkumod449@gmail.com';
+  const contactRateWindow = new Map<string, number[]>();
+
+  function getContactEmailConfig() {
+    const resendKey = (process.env.RESEND_API_KEY || '').trim();
+    const smtpHost = (process.env.SMTP_HOST || '').trim();
+    const smtpPort = Number(process.env.SMTP_PORT || '587') || 587;
+    const smtpSecure =
+      process.env.SMTP_SECURE === 'true' || smtpPort === 465;
+    const smtpUser = (process.env.SMTP_USER || '').trim();
+    const smtpPass = (process.env.SMTP_PASS || '').trim();
+    const recipientEmail = (process.env.CONTACT_TO_EMAIL || OFFICIAL_CONTACT_EMAIL).trim() || OFFICIAL_CONTACT_EMAIL;
+    const fromEmail = (
+      process.env.CONTACT_FROM_EMAIL ||
+      (smtpUser.includes('@') ? smtpUser : '') ||
+      'EducationSaathi Contact <onboarding@resend.dev>'
+    ).trim();
+
+    if (resendKey.length > 0) {
+      return {
+        configured: true,
+        provider: 'resend' as const,
+        resendKey,
+        smtpHost,
+        smtpPort,
+        smtpSecure,
+        smtpUser,
+        smtpPass,
+        recipientEmail,
+        fromEmail,
+        requiredConfig: [] as string[],
+      };
+    }
+
+    if (smtpHost.length > 0 && smtpUser.length > 0 && smtpPass.length > 0) {
+      return {
+        configured: true,
+        provider: 'smtp' as const,
+        resendKey,
+        smtpHost,
+        smtpPort,
+        smtpSecure,
+        smtpUser,
+        smtpPass,
+        recipientEmail,
+        fromEmail,
+        requiredConfig: [] as string[],
+      };
+    }
+
+    return {
+      configured: false,
+      provider: 'none' as const,
+      resendKey,
+      smtpHost,
+      smtpPort,
+      smtpSecure,
+      smtpUser,
+      smtpPass,
+      recipientEmail,
+      fromEmail,
+      requiredConfig: [
+        'RESEND_API_KEY (plus optional CONTACT_FROM_EMAIL)',
+        'OR SMTP_HOST, SMTP_USER, and SMTP_PASS (plus optional SMTP_PORT, SMTP_SECURE)',
+      ],
+    };
+  }
+
+  app.get('/api/contact/status', (_req, res) => {
+    const cfg = getContactEmailConfig();
+    res.json({
+      emailServiceConfigured: cfg.configured,
+      provider: cfg.provider,
+      recipientEmail: cfg.recipientEmail,
+      requiredConfig: cfg.requiredConfig,
+    });
+  });
+
+  app.post('/api/contact', async (req, res) => {
+    const clientIp =
+      String(req.headers['x-forwarded-for'] || req.ip || 'unknown')
+        .split(',')[0]
+        .trim() || 'unknown';
+    const now = Date.now();
+    const recent = (contactRateWindow.get(clientIp) || []).filter((ts) => now - ts < 15 * 60 * 1000);
+    if (recent.length >= 6) {
+      res.status(429).json({
+        ok: false,
+        error: `Too many contact submissions from this connection. Please try again in a few minutes or email ${OFFICIAL_CONTACT_EMAIL} directly.`,
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const cleanName = typeof body.fullName === 'string' ? body.fullName.replace(/[\r\n]+/g, ' ').trim() : '';
+    const cleanEmail = typeof body.email === 'string' ? body.email.replace(/[\r\n]+/g, '').trim() : '';
+    const cleanSubject = typeof body.subject === 'string' ? body.subject.replace(/[\r\n]+/g, ' ').trim() : '';
+    const cleanMessage = typeof body.message === 'string' ? body.message.trim() : '';
+
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      res.status(400).json({ ok: false, error: 'Please enter a valid Full Name (2–100 characters).' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail) || cleanEmail.length > 160) {
+      res.status(400).json({ ok: false, error: 'Please enter a valid Email Address.' });
+      return;
+    }
+    if (cleanSubject.length < 3 || cleanSubject.length > 150) {
+      res.status(400).json({ ok: false, error: 'Please enter a Subject (3–150 characters).' });
+      return;
+    }
+    if (cleanMessage.length < 10 || cleanMessage.length > 2500) {
+      res.status(400).json({ ok: false, error: 'Please enter a Message (10–2500 characters).' });
+      return;
+    }
+
+    const cfg = getContactEmailConfig();
+    if (!cfg.configured) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: `Email delivery service is not configured on the server yet. Please configure RESEND_API_KEY or SMTP_HOST, SMTP_USER, and SMTP_PASS in server environment variables, or write directly to ${OFFICIAL_CONTACT_EMAIL}.`,
+        requiredConfig: cfg.requiredConfig,
+      });
+      return;
+    }
+
+    const emailSubject = `[EducationSaathi Contact] ${cleanSubject}`;
+    const emailText = [
+      'New Contact Form Inquiry from EducationSaathi',
+      '-------------------------------------------',
+      `Full Name : ${cleanName}`,
+      `Email     : ${cleanEmail}`,
+      `Subject   : ${cleanSubject}`,
+      `Sent At   : ${new Date().toISOString()}`,
+      '',
+      'Message:',
+      cleanMessage,
+    ].join('\n');
+
+    try {
+      if (cfg.provider === 'resend') {
+        const resp = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfg.resendKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: cfg.fromEmail,
+            to: [cfg.recipientEmail],
+            reply_to: cleanEmail,
+            subject: emailSubject,
+            text: emailText,
+          }),
+        });
+        if (!resp.ok) {
+          const detail = await resp.text().catch(() => '');
+          console.error('Resend contact dispatch failed:', resp.status, detail.slice(0, 200));
+          res.status(502).json({
+            ok: false,
+            configured: true,
+            error: `Email provider rejected the submission (HTTP ${resp.status}). Please try again later or email ${OFFICIAL_CONTACT_EMAIL} directly.`,
+          });
+          return;
+        }
+      } else {
+        const transporter = nodemailer.createTransport({
+          host: cfg.smtpHost,
+          port: cfg.smtpPort,
+          secure: cfg.smtpSecure,
+          auth: {
+            user: cfg.smtpUser,
+            pass: cfg.smtpPass,
+          },
+        });
+        await transporter.sendMail({
+          from: cfg.fromEmail,
+          to: cfg.recipientEmail,
+          replyTo: cleanEmail,
+          subject: emailSubject,
+          text: emailText,
+        });
+      }
+
+      recent.push(now);
+      contactRateWindow.set(clientIp, recent);
+      res.json({
+        ok: true,
+        configured: true,
+        message: `Thank you, ${cleanName}! Your inquiry has been sent to ${cfg.recipientEmail}.`,
+      });
+    } catch (err) {
+      console.error('Contact form email error:', err instanceof Error ? err.message : 'Unknown error');
+      res.status(502).json({
+        ok: false,
+        configured: true,
+        error: `Failed to send email via server mail transport. Please verify mail server settings or write directly to ${OFFICIAL_CONTACT_EMAIL}.`,
+      });
+    }
+  });
+
   app.get('/robots.txt', (req, res) => {
     const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
     const baseUrl = rawHost.includes('educationssaathi.ai.studio')
@@ -6419,11 +6622,27 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
     const baseUrl = rawHost.includes('educationssaathi.ai.studio')
       ? 'https://educationssaathi.ai.studio'
       : 'https://educationssaathi.vercel.app';
-    res
-      .type('application/xml')
-      .send(
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${baseUrl}/</loc>\n    <lastmod>2026-12-02</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>${baseUrl}/about-founder</loc>\n    <lastmod>2026-12-02</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.9</priority>\n  </url>\n  <url>\n    <loc>${baseUrl}/llms.txt</loc>\n    <lastmod>2026-12-02</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n</urlset>\n`
-      );
+    const urls = [
+      { loc: '/', lastmod: '2026-12-08', changefreq: 'daily', priority: '1.0' },
+      { loc: '/about', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.9' },
+      { loc: '/contact', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
+      { loc: '/privacy-policy', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.7' },
+      { loc: '/terms-and-conditions', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.7' },
+      { loc: '/disclaimer', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.7' },
+      { loc: '/about-founder', lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.9' },
+      { loc: '/llms.txt', lastmod: '2026-12-08', changefreq: 'weekly', priority: '0.8' },
+    ];
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      ...urls.map(
+        (u) =>
+          `  <url>\n    <loc>${baseUrl}${u.loc}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+      ),
+      '</urlset>',
+      '',
+    ].join('\n');
+    res.type('application/xml').send(xml);
   });
 
   app.get('/google93462ff9be739c40.html', (_req, res) => {
@@ -6432,6 +6651,15 @@ Return JSON strictly with keys: spokenAnswer (string, natural concise sentences 
 
   return app;
 }
+
+const STATIC_PUBLIC_PAGE_DIRS = [
+  'about-founder',
+  'about',
+  'contact',
+  'privacy-policy',
+  'terms-and-conditions',
+  'disclaimer',
+] as const;
 
 async function startServer() {
   const app = createApiApp();
@@ -6443,28 +6671,32 @@ async function startServer() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
-    app.get(['/about-founder', '/about-founder/'], async (req, res, next) => {
-      try {
-        const htmlPath = path.resolve(process.cwd(), 'about-founder', 'index.html');
-        const template = fs.readFileSync(htmlPath, 'utf-8');
-        const transformed = await vite.transformIndexHtml(req.originalUrl, template);
-        res.status(200).set({ 'Content-Type': 'text/html' }).end(transformed);
-      } catch (err) {
-        next(err);
-      }
-    });
+    for (const dirName of STATIC_PUBLIC_PAGE_DIRS) {
+      app.get([`/${dirName}`, `/${dirName}/`], async (req, res, next) => {
+        try {
+          const htmlPath = path.resolve(process.cwd(), dirName, 'index.html');
+          const template = fs.readFileSync(htmlPath, 'utf-8');
+          const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+          res.status(200).set({ 'Content-Type': 'text/html' }).end(transformed);
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get(['/about-founder', '/about-founder/'], (_req, res) => {
-      const founderHtml = path.resolve(distPath, 'about-founder', 'index.html');
-      if (fs.existsSync(founderHtml)) {
-        res.sendFile(founderHtml);
-        return;
-      }
-      res.sendFile(path.resolve(distPath, 'index.html'));
-    });
+    for (const dirName of STATIC_PUBLIC_PAGE_DIRS) {
+      app.get([`/${dirName}`, `/${dirName}/`], (_req, res) => {
+        const pageHtml = path.resolve(distPath, dirName, 'index.html');
+        if (fs.existsSync(pageHtml)) {
+          res.sendFile(pageHtml);
+          return;
+        }
+        res.sendFile(path.resolve(distPath, 'index.html'));
+      });
+    }
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(distPath, 'index.html'));
     });

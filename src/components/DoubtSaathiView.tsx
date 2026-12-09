@@ -7,8 +7,10 @@ import {
   Download,
   ImagePlus,
   Loader2,
+  Maximize2,
   Mic,
   MicOff,
+  Minimize2,
   Send,
   Sparkles,
   Trash2,
@@ -65,7 +67,7 @@ const FormattedChatText: React.FC<{ text: string }> = ({ text }) => {
   const lines = cleanedFull.split('\n');
 
   return (
-    <div className="space-y-2 text-sm leading-relaxed">
+    <div className="space-y-2.5 text-sm sm:text-base font-medium leading-relaxed">
       {lines.map((rawLine, idx) => {
         const line = rawLine.trim();
         if (!line) return <div key={idx} className="h-1" />;
@@ -132,6 +134,7 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
   const [subject, setSubject] = useState<string>(subjects[0] || 'Science');
   const [prompt, setPrompt] = useState('');
   const [lastElapsedMs, setLastElapsedMs] = useState<number | null>(null);
+  const [isChatFullScreen, setIsChatFullScreen] = useState<boolean>(false);
 
   useEffect(() => {
     if (subjects.length > 0 && !subjects.includes(subject)) {
@@ -795,12 +798,18 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
       </aside>
 
       {/* Main Chat & Interactive Output Workspace */}
-      <div className="lg:col-span-8 flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+      <div
+        className={
+          isChatFullScreen
+            ? 'fixed inset-0 z-50 bg-white dark:bg-slate-900 flex flex-col overflow-hidden'
+            : 'lg:col-span-8 flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden'
+        }
+      >
         {/* Workspace Bar */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
                 {mode === 'doubt' && 'Instant 1-Second Step-by-Step Doubt Solver'}
                 {mode === 'notes' && 'AI Chapter Notes & Key Questions Generator'}
                 {mode === 'mcq' && 'AI Interactive MCQ & Quiz Creator'}
@@ -813,26 +822,44 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               {subject} · Class {classTheme.classNum} · {board} · Unlimited Free Access
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setMessages(messages.slice(0, 1));
-              setGeneratedMcqs(null);
-            }}
-            className="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Clear Chat</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsChatFullScreen((v) => !v)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                isChatFullScreen
+                  ? 'border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                  : `${classTheme.accentBg} text-white`
+              }`}
+            >
+              {isChatFullScreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{isChatFullScreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMessages(messages.slice(0, 1));
+                setGeneratedMcqs(null);
+              }}
+              className="px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear Chat</span>
+            </button>
+          </div>
         </div>
 
         {/* Interactive MCQ Runner if MCQ Creator returned structured questions */}
         {generatedMcqs && mode === 'mcq' && (
-          <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-4 max-h-[540px] overflow-y-auto">
+          <div
+            className={`p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 space-y-4 overflow-y-auto ${
+              isChatFullScreen ? 'flex-1' : 'max-h-[540px]'
+            }`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -900,7 +927,11 @@ export const DoubtSaathiView: React.FC<DoubtSaathiViewProps> = ({
         )}
 
         {/* Messages Feed */}
-        <div className="p-6 space-y-5 max-h-[720px] overflow-y-auto">
+        <div
+          className={`p-5 sm:p-6 space-y-5 overflow-y-auto ${
+            isChatFullScreen ? 'flex-1' : 'max-h-[720px]'
+          }`}
+        >
           {messages.map((msg) => (
             <div
               key={msg.id}

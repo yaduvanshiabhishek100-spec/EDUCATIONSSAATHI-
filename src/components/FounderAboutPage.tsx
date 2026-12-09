@@ -14,13 +14,16 @@ import {
   Youtube,
 } from 'lucide-react';
 import { OFFICIAL_SOCIAL_LINKS } from '../lib/api.ts';
+import type { PublicPagePath } from '../lib/publicPagesSeo.ts';
 import { getScreenTheme } from '../data/screenThemes.ts';
+import { PublicLegalFooterLinks } from './PublicLegalFooterLinks.tsx';
 
 interface FounderAboutPageProps {
   screenThemeId?: string;
   darkMode?: boolean;
   onToggleDark?: () => void;
   onNavigateHome: () => void;
+  onNavigatePath?: (path: PublicPagePath) => void;
 }
 
 export const FounderAboutPage: React.FC<FounderAboutPageProps> = ({
@@ -28,6 +31,7 @@ export const FounderAboutPage: React.FC<FounderAboutPageProps> = ({
   darkMode = false,
   onToggleDark,
   onNavigateHome,
+  onNavigatePath,
 }) => {
   const screenTheme = getScreenTheme(screenThemeId);
 
@@ -235,20 +239,23 @@ export const FounderAboutPage: React.FC<FounderAboutPageProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="max-w-4xl w-full mx-auto px-3 sm:px-6 py-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-        <p className="text-center sm:text-left">
-          © {new Date().getFullYear()} EDUCATIONSSAATHI / EDUPLAY PREMIUM · DEVELOPED BY: ABHISHEK YADAV
-        </p>
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateHome();
-          }}
-          className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-        >
-          Open Study Portal →
-        </a>
+      <footer className="max-w-4xl w-full mx-auto px-3 sm:px-6 py-6 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p className="text-center sm:text-left">
+            © {new Date().getFullYear()} EDUCATIONSSAATHI / EDUPLAY PREMIUM · DEVELOPED BY: ABHISHEK YADAV
+          </p>
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateHome();
+            }}
+            className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+          >
+            Open Study Portal →
+          </a>
+        </div>
+        <PublicLegalFooterLinks currentPath="/about-founder" onNavigatePath={onNavigatePath} />
       </footer>
     </div>
   );

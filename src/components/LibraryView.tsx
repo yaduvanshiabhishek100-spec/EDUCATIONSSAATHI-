@@ -5,14 +5,13 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Download,
   FileText,
   Flag,
   Lock,
+  Maximize2,
   MessageSquare,
   PlayCircle,
   Search,
@@ -130,13 +129,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [selectedSubject, setSelectedSubject] = useState<string>('All');
   const [selectedClassFilter, setSelectedClassFilter] = useState<'all' | number>('all');
   const [selectedStreamFilter, setSelectedStreamFilter] = useState<'All' | AcademicStream>('All');
-  const [expandedPyq, setExpandedPyq] = useState<string | null>(pyqs[0]?.id || null);
+  const [expandedPyq, setExpandedPyq] = useState<string | null>(null);
   const [showRawPyqIds, setShowRawPyqIds] = useState<Record<string, boolean>>({});
-  const [expandedQa, setExpandedQa] = useState<string | null>(qaItems[0]?.id || null);
+  const [expandedQa, setExpandedQa] = useState<string | null>(null);
   const [notePageIdx, setNotePageIdx] = useState(0);
   const [showAllNotePages, setShowAllNotePages] = useState(false);
   const [sciImgErr, setSciImgErr] = useState(false);
   const [mathImgErr, setMathImgErr] = useState(false);
+
+  const activePyq = useMemo(
+    () => pyqs.find((p) => p.id === expandedPyq) || null,
+    [pyqs, expandedPyq]
+  );
+
+  const activeQa = useMemo(
+    () => qaItems.find((q) => q.id === expandedQa) || null,
+    [qaItems, expandedQa]
+  );
 
   useEffect(() => {
     if (deepLink?.libraryTab) {
@@ -148,6 +157,25 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setNotePageIdx(0);
     setShowAllNotePages(false);
   }, [selectedNote?.id, language]);
+
+  useEffect(() => {
+    const isAnyFullScreen = Boolean(selectedNote || activePyq || activeQa);
+    if (!isAnyFullScreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedNote) onSelectNote(null);
+        else if (activePyq) setExpandedPyq(null);
+        else if (activeQa) setExpandedQa(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedNote, activePyq, activeQa, onSelectNote]);
 
   const notesMode = featureControls?.modules.notesLibrary || 'enabled';
   const pyqMode = featureControls?.modules.pyqPapers || 'enabled';
@@ -527,219 +555,493 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         })}
       </div>
 
-      {/* Chapter Reader Modal/Panel */}
+      {/* Full-Screen Chapter Notes Reader */}
       {selectedNote && (
-        <div className="p-5 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
-            <div className="space-y-1 min-w-0 flex-1">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {selectedNote.subject} · Chapter {selectedNote.chapterNumber} · {selectedNote.board} · {selectedNote.readMinutes} min read
-              </p>
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 break-words">
-                {language === 'hi' ? selectedNote.titleHi : selectedNote.title}
-              </h2>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onSelectNote(null)}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectNote(null)}
-                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
-                aria-label="Close chapter reader"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={language === 'hi' ? selectedNote.titleHi : selectedNote.title}
+          className="fixed inset-0 z-50 bg-white dark:bg-slate-950 overflow-y-auto"
+        >
+          <div className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
+            <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => onSelectNote(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>{isHi ? 'वापस' : 'Back'}</span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 truncate">
+                    {selectedNote.subject} · Chapter {selectedNote.chapterNumber} · {selectedNote.board} · {selectedNote.readMinutes} min read
+                  </p>
+                  <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    {language === 'hi' ? selectedNote.titleHi : selectedNote.title}
+                  </h2>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {onChangeLanguage && (
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    {([
+                      { id: 'en', label: 'EN' },
+                      { id: 'hi', label: 'हिन्दी' },
+                    ] as const).map((lng) => (
+                      <button
+                        key={lng.id}
+                        type="button"
+                        onClick={() => onChangeLanguage(lng.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                          (lng.id === 'hi' ? isHi : !isHi)
+                            ? `${classTheme.accentBg} text-white`
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {lng.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelectNote(null)}
+                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  aria-label="Close full-screen chapter reader"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {(selectedNote.isPremium || notesMode === 'pro') && !student.isPremium ? (
-            <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-amber-500" />
-                  <span>Premium Board Chapter Notes</span>
-                </p>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Unlock full topper derivations, downloadable sheets, and 10-year solutions with Direct UPI starting at ₹49.
-                </p>
+          <div className="w-full max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+            {(selectedNote.isPremium || notesMode === 'pro') && !student.isPremium ? (
+              <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <p className="text-base font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <Lock className="w-5 h-5 text-amber-500" />
+                    <span>Premium Board Chapter Notes</span>
+                  </p>
+                  <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                    Unlock full topper derivations, downloadable sheets, and 10-year solutions with Direct UPI starting at ₹49.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onGoPremium}
+                  className={`px-5 py-3 rounded-xl text-sm font-bold text-white whitespace-nowrap shrink-0 cursor-pointer ${classTheme.accentBg}`}
+                >
+                  Unlock with UPI
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onGoPremium}
-                className={`px-4 py-2.5 rounded-xl text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer ${classTheme.accentBg}`}
-              >
-                Unlock with UPI
-              </button>
-            </div>
-          ) : (
-            <>
-              <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                {isHi && selectedNote.summaryHi ? selectedNote.summaryHi : selectedNote.summary}
-              </p>
+            ) : (
+              <>
+                <p className="text-base sm:text-lg font-medium text-slate-800 dark:text-slate-200 leading-relaxed">
+                  {isHi && selectedNote.summaryHi ? selectedNote.summaryHi : selectedNote.summary}
+                </p>
 
-              {/* Multi-Page Reader (10-Page Hindi & English Bilingual Support) */}
-              {activeFullNoteContent && notePages.length > 0 && (
-                <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                        <BookOpen className="w-4 h-4" />
-                        <span>
-                          {isHi
-                            ? `संपूर्ण अध्ययन नोट्स रीडर (${selectedNote.estimatedPages || notePages.length} पृष्ठ · हिंदी माध्यम)`
-                            : `Complete Study Notes Reader (${selectedNote.estimatedPages || notePages.length} Pages)`}
-                        </span>
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {showAllNotePages
-                          ? `Showing all ${notePages.length} pages continuously`
-                          : `Page ${notePageIdx + 1} of ${notePages.length}`}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {notePages.length > 1 && !showAllNotePages && (
-                        <select
-                          value={notePageIdx}
-                          onChange={(e) => setNotePageIdx(Number(e.target.value))}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+                {/* Multi-Page Reader (10-Page Hindi & English Bilingual Support — Full Height Clean View) */}
+                {activeFullNoteContent && notePages.length > 0 && (
+                  <div className="p-5 sm:p-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                      <div>
+                        <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                          <BookOpen className="w-5 h-5" />
+                          <span>
+                            {isHi
+                              ? `संपूर्ण अध्ययन नोट्स रीडर (${selectedNote.estimatedPages || notePages.length} पृष्ठ · हिंदी माध्यम)`
+                              : `Complete Study Notes Reader (${selectedNote.estimatedPages || notePages.length} Pages)`}
+                          </span>
+                        </h3>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          {showAllNotePages
+                            ? `Showing all ${notePages.length} pages continuously`
+                            : `Page ${notePageIdx + 1} of ${notePages.length}`}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {notePages.length > 1 && !showAllNotePages && (
+                          <select
+                            value={notePageIdx}
+                            onChange={(e) => setNotePageIdx(Number(e.target.value))}
+                            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                          >
+                            {notePages.map((_, i) => (
+                              <option key={i} value={i}>Page {i + 1}</option>
+                            ))}
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowAllNotePages((v) => !v)}
+                          className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer"
                         >
-                          {notePages.map((_, i) => (
-                            <option key={i} value={i}>Page {i + 1}</option>
-                          ))}
-                        </select>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setShowAllNotePages((v) => !v)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer"
-                      >
-                        {showAllNotePages ? 'Paginated View' : 'Show All Pages'}
-                      </button>
+                          {showAllNotePages ? 'Paginated View' : 'Show All Pages'}
+                        </button>
+                      </div>
                     </div>
+
+                    <div className="text-base sm:text-[17px] font-medium text-slate-900 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">
+                      {showAllNotePages
+                        ? activeFullNoteContent.split(PAGE_SPLIT_TOKEN).join('\n\n────────────────────────\n\n')
+                        : notePages[notePageIdx]}
+                    </div>
+
+                    {!showAllNotePages && notePages.length > 1 && (
+                      <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
+                        <button
+                          type="button"
+                          disabled={notePageIdx === 0}
+                          onClick={() => setNotePageIdx((p) => Math.max(0, p - 1))}
+                          className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                          <span>Previous Page</span>
+                        </button>
+                        <span className="font-mono text-sm font-bold text-slate-600 dark:text-slate-300">
+                          {notePageIdx + 1} / {notePages.length}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={notePageIdx >= notePages.length - 1}
+                          onClick={() => setNotePageIdx((p) => Math.min(notePages.length - 1, p + 1))}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1 disabled:opacity-40 cursor-pointer ${classTheme.accentBg}`}
+                        >
+                          <span>Next Page</span>
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                  <div className="space-y-3 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                      {isHi ? 'परीक्षा के मुख्य बिंदु (Key Exam Points)' : 'Key Exam Points'}
+                    </h3>
+                    <ul className="space-y-2.5 text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200 list-disc pl-5 leading-relaxed">
+                      {(isHi && selectedNote.keyPointsHi ? selectedNote.keyPointsHi : selectedNote.keyPoints).map((kp, i) => (
+                        <li key={i}>{kp}</li>
+                      ))}
+                    </ul>
                   </div>
 
-                  <div className="max-h-[520px] overflow-y-auto pr-2 text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
-                    {showAllNotePages
-                      ? activeFullNoteContent.split(PAGE_SPLIT_TOKEN).join('\n\n────────────────────────\n\n')
-                      : notePages[notePageIdx]}
-                  </div>
-
-                  {!showAllNotePages && notePages.length > 1 && (
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
-                      <button
-                        type="button"
-                        disabled={notePageIdx === 0}
-                        onClick={() => setNotePageIdx((p) => Math.max(0, p - 1))}
-                        className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        <span>Previous Page</span>
-                      </button>
-                      <span className="font-mono text-xs font-semibold text-slate-500">
-                        {notePageIdx + 1} / {notePages.length}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={notePageIdx >= notePages.length - 1}
-                        onClick={() => setNotePageIdx((p) => Math.min(notePages.length - 1, p + 1))}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1 disabled:opacity-40 cursor-pointer ${classTheme.accentBg}`}
-                      >
-                        <span>Next Page</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                  <div className="space-y-3 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                      {isHi ? 'आवश्यक सूत्र एवं समयरेखा (Formulas)' : 'Essential Formulas & Timeline'}
+                    </h3>
+                    <div className="space-y-2.5">
+                      {selectedNote.formulas.map((f, i) => (
+                        <div
+                          key={i}
+                          className="px-4 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 font-mono text-sm font-semibold text-slate-900 dark:text-slate-100"
+                        >
+                          {f}
+                        </div>
+                      ))}
                     </div>
-                  )}
+                  </div>
                 </div>
-              )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                <div className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {isHi ? 'परीक्षा के मुख्य बिंदु (Key Exam Points)' : 'Key Exam Points'}
+                <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                    {isHi ? 'महत्वपूर्ण बोर्ड प्रश्न (Important Board Questions)' : 'Important Board Questions'}
                   </h3>
-                  <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300 list-disc pl-5">
-                    {(isHi && selectedNote.keyPointsHi ? selectedNote.keyPointsHi : selectedNote.keyPoints).map((kp, i) => (
-                      <li key={i}>{kp}</li>
+                  <ol className="space-y-2 text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200 list-decimal pl-5 leading-relaxed">
+                    {(isHi && selectedNote.importantQuestionsHi ? selectedNote.importantQuestionsHi : selectedNote.importantQuestions).map((iq, i) => (
+                      <li key={i}>{iq}</li>
                     ))}
-                  </ul>
+                  </ol>
                 </div>
 
-                <div className="space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {isHi ? 'आवश्यक सूत्र एवं समयरेखा (Formulas)' : 'Essential Formulas & Timeline'}
-                  </h3>
-                  <div className="space-y-2">
-                    {selectedNote.formulas.map((f, i) => (
-                      <div
-                        key={i}
-                        className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 font-mono text-xs text-slate-800 dark:text-slate-200"
+                <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-sm font-semibold text-amber-950 dark:text-amber-200 leading-relaxed">
+                  <span className="font-extrabold">{isHi ? 'टॉपर टिप:' : 'Topper Tip:'}</span>{' '}
+                  {isHi && selectedNote.topperTipHi ? selectedNote.topperTipHi : selectedNote.topperTip}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onToggleChapterComplete(selectedNote.id)}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <CheckCircle2 className={`w-4 h-4 ${completedChapterIds.includes(selectedNote.id) ? 'text-emerald-500' : 'text-slate-400'}`} />
+                    <span>{completedChapterIds.includes(selectedNote.id) ? 'Completed' : 'Mark Chapter Complete'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleOfflineNote(selectedNote.id)}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <WifiOff className="w-4 h-4" />
+                    <span>{offlineNoteIds.includes(selectedNote.id) ? 'Saved Offline' : 'Save Offline'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSaveBookmark(selectedNote.title, selectedNote.fullContent || selectedNote.summary)}
+                    className="px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Bookmark className="w-4 h-4" />
+                    <span>Bookmark</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadTextNote(selectedNote)}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-2 cursor-pointer ${classTheme.accentBg}`}
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download Sheet</span>
+                  </button>
+                </div>
+
+                <AdSenseSlot placement="notes" adsenseConfig={adsenseConfig} />
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen 10-Year PYQ Viewer */}
+      {activePyq && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isHi && activePyq.titleHi ? activePyq.titleHi : activePyq.title}
+          className="fixed inset-0 z-50 bg-white dark:bg-slate-950 overflow-y-auto"
+        >
+          <div className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
+            <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setExpandedPyq(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>{isHi ? 'वापस' : 'Back'}</span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 truncate">
+                    {activePyq.board} · {activePyq.year} · Class {activePyq.classNum} · {activePyq.subject} · {activePyq.marks} Marks
+                  </p>
+                  <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    {isHi && activePyq.titleHi ? activePyq.titleHi : activePyq.title}
+                  </h2>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {onChangeLanguage && (
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    {([
+                      { id: 'en', label: 'EN' },
+                      { id: 'hi', label: 'हिन्दी' },
+                    ] as const).map((lng) => (
+                      <button
+                        key={lng.id}
+                        type="button"
+                        onClick={() => onChangeLanguage(lng.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                          (lng.id === 'hi' ? isHi : !isHi)
+                            ? `${classTheme.accentBg} text-white`
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
                       >
-                        {f}
+                        {lng.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setExpandedPyq(null)}
+                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  aria-label="Close full-screen PYQ paper"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="w-full max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+            {(activePyq.isPremium || pyqMode === 'pro') && !student.isPremium ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200">
+                  {isHi
+                    ? 'कक्षा 12 एवं 10 वर्षों के संपूर्ण बोर्ड हल पेपर देखने के लिए Direct UPI Premium अनलॉक करें।'
+                    : 'Unlock Class 12 & full 10-year board marking schemes with Direct UPI Premium.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onGoPremium}
+                  className={`px-5 py-3 rounded-xl text-sm font-bold text-white whitespace-nowrap shrink-0 cursor-pointer ${classTheme.accentBg}`}
+                >
+                  {isHi ? 'PYQ अनलॉक करें' : 'Unlock PYQ Vault'}
+                </button>
+              </div>
+            ) : (
+              <>
+                {activePyq.fullText && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowRawPyqIds((prev) => ({ ...prev, [activePyq.id]: !prev[activePyq.id] }))
+                      }
+                      className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      {showRawPyqIds[activePyq.id] ? 'Structured Q&A View' : 'View Full Pasted Paper Text'}
+                    </button>
+                  </div>
+                )}
+
+                {showRawPyqIds[activePyq.id] && activePyq.fullText ? (
+                  <pre className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-base font-medium text-slate-900 dark:text-slate-100 whitespace-pre-wrap font-sans leading-relaxed">
+                    {activePyq.fullText}
+                  </pre>
+                ) : (
+                  <div className="space-y-5">
+                    {activePyq.questions.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                            Q{idx + 1}. {isHi && item.qHi ? item.qHi : item.q}
+                          </p>
+                          <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono tabular-nums font-bold text-slate-700 dark:text-slate-300 shrink-0">
+                            {item.marks} Marks
+                          </span>
+                        </div>
+                        <p className="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/70 p-4 rounded-xl leading-relaxed whitespace-pre-wrap">
+                          <span className="font-extrabold text-emerald-700 dark:text-emerald-400">
+                            {isHi ? 'हल (Solution):' : 'Solution:'}
+                          </span>{' '}
+                          {isHi && item.solutionHi ? item.solutionHi : item.solution}
+                        </p>
                       </div>
                     ))}
                   </div>
+                )}
+
+                <AdSenseSlot placement="pyq" adsenseConfig={adsenseConfig} />
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Q&A Bank Viewer */}
+      {activeQa && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isHi && activeQa.titleHi ? activeQa.titleHi : activeQa.title}
+          className="fixed inset-0 z-50 bg-white dark:bg-slate-950 overflow-y-auto"
+        >
+          <div className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
+            <div className="w-full max-w-6xl mx-auto px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setExpandedQa(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>{isHi ? 'वापस' : 'Back'}</span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400 truncate">
+                    {activeQa.subject} · Class {activeQa.classNum}
+                    {activeQa.stream && activeQa.stream !== 'General' ? ` (${activeQa.stream})` : ''} · {activeQa.board} · {activeQa.questions.length} Important Q&As
+                  </p>
+                  <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-slate-50 truncate">
+                    {isHi && activeQa.titleHi ? activeQa.titleHi : activeQa.title}
+                  </h2>
                 </div>
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {isHi ? 'महत्वपूर्ण बोर्ड प्रश्न (Important Board Questions)' : 'Important Board Questions'}
-                </h3>
-                <ol className="space-y-1.5 text-sm text-slate-700 dark:text-slate-300 list-decimal pl-5">
-                  {(isHi && selectedNote.importantQuestionsHi ? selectedNote.importantQuestionsHi : selectedNote.importantQuestions).map((iq, i) => (
-                    <li key={i}>{iq}</li>
-                  ))}
-                </ol>
+              <div className="flex items-center gap-2 shrink-0">
+                {onChangeLanguage && (
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                    {([
+                      { id: 'en', label: 'EN' },
+                      { id: 'hi', label: 'हिन्दी' },
+                    ] as const).map((lng) => (
+                      <button
+                        key={lng.id}
+                        type="button"
+                        onClick={() => onChangeLanguage(lng.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                          (lng.id === 'hi' ? isHi : !isHi)
+                            ? `${classTheme.accentBg} text-white`
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {lng.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setExpandedQa(null)}
+                  className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  aria-label="Close full-screen Q&A bank"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
+            </div>
+          </div>
 
-              <div className="p-4 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
-                <span className="font-bold">{isHi ? 'टॉपर टिप:' : 'Topper Tip:'}</span>{' '}
-                {isHi && selectedNote.topperTipHi ? selectedNote.topperTipHi : selectedNote.topperTip}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="w-full max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-5">
+            {(activeQa.isPremium || qaMode === 'pro') && !student.isPremium ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200">
+                  This Question & Answer Bank requires Saathi Pro access.
+                </p>
                 <button
                   type="button"
-                  onClick={() => onToggleChapterComplete(selectedNote.id)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  onClick={onGoPremium}
+                  className={`px-5 py-3 rounded-xl text-sm font-bold text-white whitespace-nowrap shrink-0 cursor-pointer ${classTheme.accentBg}`}
                 >
-                  <CheckCircle2 className={`w-4 h-4 ${completedChapterIds.includes(selectedNote.id) ? 'text-emerald-500' : 'text-slate-400'}`} />
-                  <span>{completedChapterIds.includes(selectedNote.id) ? 'Completed' : 'Mark Chapter Complete'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleOfflineNote(selectedNote.id)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
-                >
-                  <WifiOff className="w-4 h-4" />
-                  <span>{offlineNoteIds.includes(selectedNote.id) ? 'Saved Offline' : 'Save Offline'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSaveBookmark(selectedNote.title, selectedNote.fullContent || selectedNote.summary)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
-                >
-                  <Bookmark className="w-4 h-4" />
-                  <span>Bookmark</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadTextNote(selectedNote)}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-semibold text-white flex items-center gap-2 cursor-pointer ${classTheme.accentBg}`}
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Sheet</span>
+                  Unlock with UPI
                 </button>
               </div>
-            </>
-          )}
+            ) : (
+              activeQa.questions.map((entry, idx) => (
+                <div
+                  key={idx}
+                  className="p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-50 leading-snug">
+                      Q{idx + 1}. {isHi && entry.questionHi ? entry.questionHi : entry.question}
+                    </p>
+                    {entry.marks && (
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono tabular-nums font-bold text-slate-700 dark:text-slate-300 shrink-0">
+                        {entry.marks}M
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-950/70 p-4 rounded-xl leading-relaxed whitespace-pre-wrap">
+                    <span className="font-extrabold text-indigo-700 dark:text-indigo-400">
+                      {isHi ? 'उत्तर:' : 'Answer:'}
+                    </span>{' '}
+                    {isHi && entry.answerHi ? entry.answerHi : entry.answer}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 
@@ -847,9 +1149,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         ) : (
         <div className="space-y-4">
           {filteredPyqs.map((paper) => {
-            const isOpen = expandedPyq === paper.id;
             const locked = (paper.isPremium || pyqMode === 'pro') && !student.isPremium;
-            const showRaw = Boolean(showRawPyqIds[paper.id]);
             return (
               <div
                 key={paper.id}
@@ -857,78 +1157,23 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               >
                 <button
                   type="button"
-                  onClick={() => setExpandedPyq(isOpen ? null : paper.id)}
+                  onClick={() => setExpandedPyq(paper.id)}
                   className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                 >
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                       {paper.board} · {paper.year} · Class {paper.classNum} · {paper.subject} · {paper.marks} Marks
+                      {locked ? ' · Pro' : ''}
                     </p>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
                       {isHi && paper.titleHi ? paper.titleHi : paper.title}
                     </h3>
                   </div>
-                  {isOpen ? <ChevronUp className="w-5 h-5 text-slate-400 shrink-0" /> : <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />}
+                  <span className={`px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shrink-0 ${classTheme.accentBg}`}>
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span>{isHi ? 'फुल स्क्रीन खोलें' : 'Open Full Screen'}</span>
+                  </span>
                 </button>
-
-                {isOpen && (
-                  <div className="px-6 pb-6 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                    {locked ? (
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-950">
-                        <p className="text-xs text-slate-600 dark:text-slate-300">
-                          {isHi
-                            ? 'कक्षा 12 एवं 10 वर्षों के संपूर्ण बोर्ड हल पेपर देखने के लिए Direct UPI Premium अनलॉक करें।'
-                            : 'Unlock Class 12 & full 10-year board marking schemes with Direct UPI Premium.'}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={onGoPremium}
-                          className={`px-4 py-2 rounded-xl text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer ${classTheme.accentBg}`}
-                        >
-                          {isHi ? 'PYQ अनलॉक करें' : 'Unlock PYQ Vault'}
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        {paper.fullText && (
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setShowRawPyqIds((prev) => ({ ...prev, [paper.id]: !prev[paper.id] }))
-                              }
-                              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
-                            >
-                              {showRaw ? 'Structured Q&A View' : 'View Full Pasted Paper Text'}
-                            </button>
-                          </div>
-                        )}
-                        {showRaw && paper.fullText ? (
-                          <pre className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap font-sans leading-relaxed max-h-[480px] overflow-y-auto">
-                            {paper.fullText}
-                          </pre>
-                        ) : (
-                          paper.questions.map((item, idx) => (
-                            <div key={idx} className="space-y-2 pb-3 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
-                              <div className="flex items-start justify-between gap-3">
-                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                  Q{idx + 1}. {isHi && item.qHi ? item.qHi : item.q}
-                                </p>
-                                <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
-                                  [{item.marks}M]
-                                </span>
-                              </div>
-                              <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl leading-relaxed">
-                                <span className="font-semibold">{isHi ? 'हल (Solution):' : 'Solution:'}</span>{' '}
-                                {isHi && item.solutionHi ? item.solutionHi : item.solution}
-                              </p>
-                            </div>
-                          ))
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
               </div>
             );
           })}
@@ -954,7 +1199,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         ) : (
           <div className="space-y-4">
             {filteredQas.map((qa) => {
-              const isOpen = expandedQa === qa.id;
               const locked = (qa.isPremium || qaMode === 'pro') && !student.isPremium;
               return (
                 <div
@@ -963,58 +1207,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => setExpandedQa(isOpen ? null : qa.id)}
+                    onClick={() => setExpandedQa(qa.id)}
                     className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                   >
-                    <div>
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                         {qa.subject} · Class {qa.classNum}
                         {qa.stream && qa.stream !== 'General' ? ` (${qa.stream})` : ''} · {qa.board} · {qa.questions.length} Important Q&As
+                        {locked ? ' · Pro' : ''}
                       </p>
-                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
                         {isHi && qa.titleHi ? qa.titleHi : qa.title}
                       </h3>
                     </div>
-                    {isOpen ? <ChevronUp className="w-5 h-5 text-slate-400 shrink-0" /> : <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />}
+                    <span className={`px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shrink-0 ${classTheme.accentBg}`}>
+                      <Maximize2 className="w-3.5 h-3.5" />
+                      <span>{isHi ? 'फुल स्क्रीन खोलें' : 'Open Full Screen'}</span>
+                    </span>
                   </button>
-
-                  {isOpen && (
-                    <div className="px-6 pb-6 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                      {locked ? (
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-950">
-                          <p className="text-xs text-slate-600 dark:text-slate-300">
-                            This Question & Answer Bank requires Saathi Pro access.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={onGoPremium}
-                            className={`px-4 py-2 rounded-xl text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer ${classTheme.accentBg}`}
-                          >
-                            Unlock with UPI
-                          </button>
-                        </div>
-                      ) : (
-                        qa.questions.map((entry, idx) => (
-                          <div key={idx} className="space-y-2 pb-3 border-b last:border-b-0 border-slate-100 dark:border-slate-800">
-                            <div className="flex items-start justify-between gap-3">
-                              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                Q{idx + 1}. {isHi && entry.questionHi ? entry.questionHi : entry.question}
-                              </p>
-                              {entry.marks && (
-                                <span className="text-xs font-mono tabular-nums text-slate-500 shrink-0">
-                                  [{entry.marks}M]
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl leading-relaxed whitespace-pre-wrap">
-                              <span className="font-semibold">{isHi ? 'उत्तर:' : 'Answer:'}</span>{' '}
-                              {isHi && entry.answerHi ? entry.answerHi : entry.answer}
-                            </p>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
                 </div>
               );
             })}

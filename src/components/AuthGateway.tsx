@@ -12,6 +12,8 @@ import { signInStudentWithGoogle } from '../firebase.ts';
 import { TOTAL_FEATURE_COUNT } from '../data/featureCatalog.ts';
 import { getScreenTheme, SCREEN_THEMES } from '../data/screenThemes.ts';
 import { apiUrl, safeJsonResponse } from '../lib/api.ts';
+import type { PublicPagePath } from '../lib/publicPagesSeo.ts';
+import { PublicLegalFooterLinks } from './PublicLegalFooterLinks.tsx';
 import { SocialLinksBar } from './SocialLinksBar.tsx';
 import type { LanguageMode } from '../types.ts';
 
@@ -22,6 +24,7 @@ interface AuthGatewayProps {
   onChangeScreenTheme?: (themeId: string) => void;
   onGoogleLoginComplete: () => void;
   onAdminLoginSuccess: (session: { token: string; role: string; userId: string }) => void;
+  onNavigatePath?: (path: PublicPagePath) => void;
 }
 
 export const AuthGateway: React.FC<AuthGatewayProps> = ({
@@ -31,6 +34,7 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
   onChangeScreenTheme,
   onGoogleLoginComplete,
   onAdminLoginSuccess,
+  onNavigatePath,
 }) => {
   const activeScreenTheme = getScreenTheme(screenThemeId);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -416,7 +420,8 @@ export const AuthGateway: React.FC<AuthGatewayProps> = ({
       </div>
 
       {/* Footer */}
-      <footer className="max-w-6xl w-full mx-auto pt-8 text-center text-xs text-slate-500 dark:text-slate-400">
+      <footer className="max-w-6xl w-full mx-auto pt-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2.5">
+        <PublicLegalFooterLinks currentPath="/" onNavigatePath={onNavigatePath} />
         <p>© {new Date().getFullYear()} Educations Saathi / EduPlay Premium · Secured Student Google Auth &amp; Admin Login Portal</p>
       </footer>
     </div>

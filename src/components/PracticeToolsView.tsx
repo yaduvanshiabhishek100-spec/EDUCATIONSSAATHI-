@@ -15,6 +15,8 @@ import {
   Grid3X3,
   Layers,
   Lock,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
@@ -125,10 +127,19 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
   deepLink,
 }) => {
   const [toolHistory, setToolHistory] = useState<PracticeToolId[]>([]);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(true);
   const [localLang, setLocalLang] = useState<'en' | 'hi'>(language === 'hi' ? 'hi' : 'en');
   useEffect(() => {
     setLocalLang(language === 'hi' ? 'hi' : 'en');
   }, [language]);
+  useEffect(() => {
+    if (!isFullScreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isFullScreen]);
   const isHi = localLang === 'hi';
   const handleToggleMedium = (lng: 'en' | 'hi') => {
     setLocalLang(lng);
@@ -326,6 +337,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
     if (nextTool !== activeTool) {
       setToolHistory((prev) => [...prev.slice(-14), activeTool]);
     }
+    setIsFullScreen(true);
     onChangeTool(nextTool);
   };
 
@@ -347,34 +359,93 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={handlePracticeBack}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>
-            {toolHistory.length > 0
-              ? 'Back to Previous Tool'
-              : activeTool !== 'mock'
-              ? 'Back to Mock Test'
-              : 'Back'}
-          </span>
-        </button>
+  const outerWrapperClass = isFullScreen
+    ? 'fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 overflow-y-auto'
+    : 'space-y-6';
 
-        {activeTool !== 'mock' && (
-          <button
-            type="button"
-            onClick={() => onNavigateTab('home')}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            Home Dashboard
-          </button>
-        )}
+  return (
+    <div className={outerWrapperClass}>
+      <div
+        className={
+          isFullScreen
+            ? 'sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 sm:px-6 lg:px-8 py-3'
+            : ''
+        }
+      >
+        <div
+          className={`${
+            isFullScreen ? 'w-full max-w-[1520px] mx-auto' : ''
+          } flex flex-wrap items-center justify-between gap-2`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePracticeBack}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-extrabold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>
+                {toolHistory.length > 0
+                  ? 'Back to Previous Tool'
+                  : activeTool !== 'mock'
+                  ? 'Back to Mock Test'
+                  : 'Back'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigateTab('home')}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Home Dashboard
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              {([
+                { id: 'en', label: 'EN' },
+                { id: 'hi', label: 'हिन्दी' },
+              ] as const).map((lng) => (
+                <button
+                  key={lng.id}
+                  type="button"
+                  onClick={() => handleToggleMedium(lng.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                    localLang === lng.id
+                      ? `${classTheme.accentBg} text-white`
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {lng.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFullScreen((fs) => !fs)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${
+                isFullScreen
+                  ? 'border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'
+                  : `${classTheme.accentBg} text-white`
+              }`}
+            >
+              {isFullScreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              <span>{isFullScreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+            </button>
+          </div>
+        </div>
       </div>
+
+      <div
+        className={
+          isFullScreen
+            ? 'w-full max-w-[1520px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-6'
+            : 'space-y-6'
+        }
+      >
 
       {/* Colorful Multi-Tool Switcher */}
       <div className="flex flex-wrap items-center gap-2 p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
@@ -535,9 +606,9 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                     const correct = userPick === q.correctIndex;
                     const qOpts = isHi && q.optionsHi ? q.optionsHi : q.options;
                     return (
-                      <div key={q.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                      <div key={q.id} className="p-4 sm:p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
                         <div className="flex items-start justify-between gap-3">
-                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          <p className="text-base font-extrabold text-slate-900 dark:text-slate-100">
                             {idx + 1}. {isHi && q.questionHi ? q.questionHi : q.question}
                           </p>
                           {correct ? (
@@ -546,13 +617,13 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                             <XCircle className="w-5 h-5 text-rose-500 shrink-0" />
                           )}
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                           {isHi ? 'आपका उत्तर:' : 'Your answer:'}{' '}
-                          <span className="font-semibold">{userPick !== undefined ? qOpts[userPick] : isHi ? 'छोड़ा गया' : 'Skipped'}</span> ·{' '}
+                          <span className="font-bold">{userPick !== undefined ? qOpts[userPick] : isHi ? 'छोड़ा गया' : 'Skipped'}</span> ·{' '}
                           {isHi ? 'सही उत्तर:' : 'Correct:'}{' '}
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">{qOpts[q.correctIndex]}</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{qOpts[q.correctIndex]}</span>
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
                           {isHi && q.explanationHi ? q.explanationHi : q.explanation}
                         </p>
                       </div>
@@ -562,11 +633,11 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
               </div>
             ) : (
               <div className="space-y-5">
-                <p className="text-base font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
+                <p className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 leading-relaxed">
                   {isHi && currentQuestion.questionHi ? currentQuestion.questionHi : currentQuestion.question}
                 </p>
 
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {(isHi && currentQuestion.optionsHi ? currentQuestion.optionsHi : currentQuestion.options).map((opt, oi) => {
                     const selected = answers[currentQuestion.id] === oi;
                     return (
@@ -577,13 +648,13 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
                           if (!timerRunning) setTimerRunning(true);
                           setAnswers((prev) => ({ ...prev, [currentQuestion.id]: oi }));
                         }}
-                        className={`w-full text-left px-4 py-3.5 rounded-xl border text-sm font-medium transition-colors cursor-pointer ${
+                        className={`w-full text-left px-5 py-4 rounded-xl border text-sm sm:text-base font-bold transition-colors cursor-pointer ${
                           selected
                             ? `${classTheme.accentBorder} bg-sky-50/70 dark:bg-sky-950/40 text-slate-900 dark:text-slate-100`
                             : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
                         }`}
                       >
-                        <span className="font-mono mr-2.5 text-xs text-slate-500">
+                        <span className="font-mono mr-2.5 text-sm font-extrabold text-slate-500">
                           {String.fromCharCode(65 + oi)}.
                         </span>
                         {opt}
@@ -1528,6 +1599,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
       )}
         </>
       )}
+      </div>
     </div>
   );
 };
