@@ -1436,7 +1436,7 @@ export default function App() {
         fontScale === 'large' ? 'text-lg' : 'text-base'
       }`}
     >
-      <AdSenseManager config={adsenseConfig} />
+      <AdSenseManager config={adsenseConfig} isPrivate={Boolean(adminSession)} />
       {/* Top Bar Contract: Strictly 3 zones separated by gap-8 */}
       <header className={`sticky top-0 z-40 border-b ${screenTheme.headerBg} backdrop-blur-md no-print`}>
         <div className="max-w-7xl mx-auto px-3 sm:px-6 min-h-16 py-1.5 sm:py-0 flex items-center justify-between gap-2 sm:gap-8">

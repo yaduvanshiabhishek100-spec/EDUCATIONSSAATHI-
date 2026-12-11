@@ -254,14 +254,6 @@ export function renderFullDocumentHtml({
 
   const pubIdRaw = (adsenseConfig?.publisherId || 'ca-pub-7095445108398286').trim().toLowerCase();
   const validPubId = /^ca-pub-\d{10,20}$/.test(pubIdRaw) ? pubIdRaw : 'ca-pub-7095445108398286';
-  const shouldInjectLiveAdSenseScript = Boolean(
-    isPublic &&
-      adsenseConfig &&
-      adsenseConfig.enabled &&
-      adsenseConfig.autoAdsEnabled &&
-      adsenseConfig.approvalStatus === 'ready_approved' &&
-      /^ca-pub-\d{10,20}$/.test(pubIdRaw)
-  );
 
   const jsonLd = buildRouteJsonLd(norm, canonicalUrl, seo.title, seo.description);
 
@@ -312,20 +304,20 @@ export function renderFullDocumentHtml({
     () => `<script type="application/ld+json">\n${escapeJsonLd(jsonLd)}\n    </script>`
   );
 
-  // Cleanly strip any prior AdSense / initial config scripts and inject current state
+  // Cleanly strip any prior AdSense / initial config scripts and inject once in <head> on public routes
   html = html.replace(
     /<script[^>]*id="initial-adsense-config"[^>]*>[\s\S]*?<\/script>\s*/gi,
     ''
   );
   html = html.replace(
-    /<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi,
+    /<script\b[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*>[\s\S]*?<\/script>\s*/gi,
     ''
   );
   const safeAdConfigJson = adsenseConfig ? JSON.stringify(adsenseConfig).replace(/</g, '\\u003c') : 'null';
   const headInjections: string[] = [
     `    <script id="initial-adsense-config">window.__INITIAL_ADSENSE_CONFIG__=${safeAdConfigJson};</script>`,
   ];
-  if (shouldInjectLiveAdSenseScript) {
+  if (isPublic) {
     headInjections.push(
       `    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${escapeAttr(validPubId)}" crossorigin="anonymous"></script>`
     );

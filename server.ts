@@ -6751,22 +6751,14 @@ function applyRuntimeAdSenseAndHost(
     ''
   );
   out = out.replace(
-    /<script[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>\s*/gi,
+    /<script\b[^>]*pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*>[\s\S]*?<\/script>\s*/gi,
     ''
   );
   const safeAdConfigJson = adsenseConfig ? JSON.stringify(adsenseConfig).replace(/</g, '\\u003c') : 'null';
   const headInjections: string[] = [
     `    <script id="initial-adsense-config">window.__INITIAL_ADSENSE_CONFIG__=${safeAdConfigJson};</script>`,
   ];
-  const shouldInjectAdSense = Boolean(
-    !isPrivate &&
-      adsenseConfig &&
-      adsenseConfig.enabled &&
-      adsenseConfig.autoAdsEnabled &&
-      adsenseConfig.approvalStatus === 'ready_approved' &&
-      /^ca-pub-\d{10,20}$/.test(pubIdRaw)
-  );
-  if (shouldInjectAdSense) {
+  if (!isPrivate) {
     headInjections.push(
       `    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${validPubId}" crossorigin="anonymous"></script>`
     );
