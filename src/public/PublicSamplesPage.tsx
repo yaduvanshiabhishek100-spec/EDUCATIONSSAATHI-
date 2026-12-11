@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, CheckCircle2, Lock, RotateCcw, XCircle } from 'lucide-react';
+import { BookOpen, CheckCircle2, FileText, RotateCcw, XCircle } from 'lucide-react';
 import {
   PUBLIC_CLASS_CATALOG,
   PUBLIC_SAMPLE_MCQS,
@@ -153,12 +153,12 @@ export const PublicSamplesPage: React.FC<PublicSamplesPageProps> = ({
                   <span>Full Class {ch.classNum} Preview</span>
                 </a>
                 <a
-                  href="/login"
-                  onClick={(e) => handleLinkClick(e, '/login')}
+                  href="/notes"
+                  onClick={(e) => handleLinkClick(e, '/notes')}
                   className="text-slate-600 dark:text-slate-400 hover:text-indigo-600 inline-flex items-center gap-1"
                 >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Unlock Full Notes</span>
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Open All Notes &amp; Formulas →</span>
                 </a>
               </div>
             </article>

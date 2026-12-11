@@ -1189,11 +1189,6 @@ export default function App() {
         onChangeLanguage={setLanguage}
         screenThemeId={screenThemeId}
         onChangeScreenTheme={setScreenThemeId}
-        onGoogleLoginComplete={() => {
-          setShowNameOnboarding(true);
-          setActiveTab('home');
-          navigateToPath('/');
-        }}
         onAdminLoginSuccess={(session) => {
           setAdminSession(session);
           setActiveTab('admin');

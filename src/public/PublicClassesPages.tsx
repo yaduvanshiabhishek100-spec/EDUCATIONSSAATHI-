@@ -5,7 +5,6 @@ import {
   BookOpen,
   CheckCircle2,
   GraduationCap,
-  Lock,
   XCircle,
 } from 'lucide-react';
 import {
@@ -188,18 +187,18 @@ export const PublicSingleClassPage: React.FC<PublicSingleClassPageProps> = ({
           </ul>
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-2">
             <p className="text-xs font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Full {cls.label} Notes, 20-MCQ Tests &amp; Solved PYQs</span>
+              <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Full {cls.label} Notes, MCQs, Quizzes &amp; Solved PYQs</span>
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Public chapter previews below are open for all visitors. Sign in with Google to access full 10-page notes, timed quizzes, Doubt Saathi AI, and unlocked board batches.
+              Public chapter previews below are open for all visitors. Explore full <a href="/notes" onClick={(e) => handleLinkClick(e, '/notes')} className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Bilingual Notes &amp; A–Z Formulas</a>, <a href="/mcqs" onClick={(e) => handleLinkClick(e, '/mcqs')} className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">MCQs</a>, <a href="/quizzes" onClick={(e) => handleLinkClick(e, '/quizzes')} className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Practice Quizzes</a>, and <a href="/pyqs" onClick={(e) => handleLinkClick(e, '/pyqs')} className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Solved PYQs</a> without login.
             </p>
             <a
-              href="/login"
-              onClick={(e) => handleLinkClick(e, '/login')}
+              href="/features"
+              onClick={(e) => handleLinkClick(e, '/features')}
               className="inline-block text-xs font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
-              Sign In to Student Dashboard →
+              Explore All 1,168+ Features &amp; Labs →
             </a>
           </div>
         </div>
@@ -327,15 +326,15 @@ export const PublicSingleClassPage: React.FC<PublicSingleClassPageProps> = ({
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 shrink-0" />
-                  <span>{ch.lockedFullResourceLabel}</span>
+                  <BookOpen className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span>Bilingual Notes, A–Z Formulas &amp; Practice Tests Unlocked</span>
                 </span>
                 <a
-                  href="/login"
-                  onClick={(e) => handleLinkClick(e, '/login')}
+                  href="/notes"
+                  onClick={(e) => handleLinkClick(e, '/notes')}
                   className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
                 >
-                  Sign In to Unlock →
+                  Open Full Public Study Library →
                 </a>
               </div>
             </article>

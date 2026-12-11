@@ -19,6 +19,12 @@ export type PublicPagePath =
   | '/'
   | '/classes'
   | ClassLandingPath
+  | '/features'
+  | '/notes'
+  | '/mcqs'
+  | '/quizzes'
+  | '/pyqs'
+  | '/competitive'
   | '/samples'
   | '/articles'
   | '/about'
@@ -76,6 +82,66 @@ export const PUBLIC_PAGE_SEO: Record<string, PageSeoMeta> = {
     description:
       'Browse Class 1 to Class 12 curriculum guides, NCERT/State Board subjects, sample chapter notes, formulas, and practice MCQs on EducationSaathi.',
     canonical: `${OFFICIAL_SITE_ORIGIN}/classes`,
+    ogType: 'website',
+    robots: INDEX_ROBOTS,
+    isPrivateNoindex: false,
+  },
+  '/features': {
+    path: '/features',
+    title: 'All 1,168+ Educational Features, Formula Labs & Periodic Table — EducationSaathi',
+    description:
+      'Explore all 1,529 (1,168+) publicly unlocked educational features on EducationSaathi: 52+ Edu Labs, 20 Top Boosters, 118-Element Periodic Table, Class 1–12 Formula Boxes, Notes, MCQs, Quizzes, and PYQs.',
+    canonical: `${OFFICIAL_SITE_ORIGIN}/features`,
+    ogType: 'website',
+    robots: INDEX_ROBOTS,
+    isPrivateNoindex: false,
+  },
+  '/notes': {
+    path: '/notes',
+    title: 'Class 1–12 Bilingual Study Notes, A–Z Formulas & PDF Sheets — EducationSaathi',
+    description:
+      'Access free Class 1 to 12 bilingual English and Hindi chapter notes, A–Z Math and Science formulas, topper tips, and printable study sheets on EducationSaathi.',
+    canonical: `${OFFICIAL_SITE_ORIGIN}/notes`,
+    ogType: 'website',
+    robots: INDEX_ROBOTS,
+    isPrivateNoindex: false,
+  },
+  '/mcqs': {
+    path: '/mcqs',
+    title: 'Class 1–12 Bilingual MCQs, Answers & Explanations — EducationSaathi',
+    description:
+      'Practice bilingual English and Hindi multiple-choice questions with step-by-step answers and explanations for Classes 1 to 12 and competitive exams.',
+    canonical: `${OFFICIAL_SITE_ORIGIN}/mcqs`,
+    ogType: 'website',
+    robots: INDEX_ROBOTS,
+    isPrivateNoindex: false,
+  },
+  '/quizzes': {
+    path: '/quizzes',
+    title: 'Free Online Practice Quizzes & Mock Tests (Class 1–12) — EducationSaathi',
+    description:
+      'Take free Class 1 to 12 bilingual online quizzes and board readiness practice tests with instant score reports and explanations without login.',
+    canonical: `${OFFICIAL_SITE_ORIGIN}/quizzes`,
+    ogType: 'website',
+    robots: INDEX_ROBOTS,
+    isPrivateNoindex: false,
+  },
+  '/pyqs': {
+    path: '/pyqs',
+    title: 'Previous Year Question Papers (PYQs) & Important Questions — EducationSaathi',
+    description:
+      'Browse CBSE, UP Board, Bihar Board, and Jharkhand Board solved Previous Year Questions (PYQs) and important board Q&As in English and Hindi.',
+    canonical: `${OFFICIAL_SITE_ORIGIN}/pyqs`,
+    ogType: 'website',
+    robots: INDEX_ROBOTS,
+    isPrivateNoindex: false,
+  },
+  '/competitive': {
+    path: '/competitive',
+    title: 'Competitive Exam Prep: Navodaya, Sainik School, NTSE, Polytechnic & JEE/NEET — EducationSaathi',
+    description:
+      'Free preparation guides, formulas, and practice MCQs for Navodaya Vidyalaya (JNVST), Sainik School, NTSE, Olympiads, Polytechnic, JEE, NEET, and CUET.',
+    canonical: `${OFFICIAL_SITE_ORIGIN}/competitive`,
     ogType: 'website',
     robots: INDEX_ROBOTS,
     isPrivateNoindex: false,
@@ -162,9 +228,9 @@ export const PUBLIC_PAGE_SEO: Record<string, PageSeoMeta> = {
   },
   '/login': {
     path: '/login',
-    title: 'Student & Admin Sign In — EducationSaathi Portal',
+    title: 'Admin Portal Login — EducationSaathi',
     description:
-      'Sign in to your EducationSaathi Student Account via Google or access the authorized Admin Console.',
+      'Authorized Admin Console login portal for EducationSaathi.',
     canonical: `${OFFICIAL_SITE_ORIGIN}/login`,
     ogType: 'website',
     robots: NOINDEX_ROBOTS,
@@ -224,6 +290,9 @@ for (let cls = 1; cls <= 12; cls++) {
 
 export function normalizePublicPathname(rawPathname: string): string {
   let cleaned = (rawPathname || '/').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  if (cleaned === '/all-features') {
+    cleaned = '/features';
+  }
   const classSlashMatch = cleaned.match(/^\/class\/(\d{1,2})$/i);
   if (classSlashMatch) {
     const n = Number(classSlashMatch[1]);
@@ -277,6 +346,12 @@ export function isPublicBrowseRoute(rawPathname: string): boolean {
   if (
     norm === '/' ||
     norm === '/classes' ||
+    norm === '/features' ||
+    norm === '/notes' ||
+    norm === '/mcqs' ||
+    norm === '/quizzes' ||
+    norm === '/pyqs' ||
+    norm === '/competitive' ||
     norm === '/samples' ||
     norm === '/articles' ||
     norm === '/about' ||
@@ -305,7 +380,13 @@ export function isPrivateNoindexRoute(rawPathname: string): boolean {
 export function getAllSitemapUrls(): Array<{ loc: string; changefreq: string; priority: string }> {
   const urls: Array<{ loc: string; changefreq: string; priority: string }> = [
     { loc: '/', changefreq: 'daily', priority: '1.0' },
+    { loc: '/features', changefreq: 'weekly', priority: '0.95' },
     { loc: '/classes', changefreq: 'weekly', priority: '0.95' },
+    { loc: '/notes', changefreq: 'weekly', priority: '0.95' },
+    { loc: '/mcqs', changefreq: 'weekly', priority: '0.9' },
+    { loc: '/quizzes', changefreq: 'weekly', priority: '0.9' },
+    { loc: '/pyqs', changefreq: 'weekly', priority: '0.9' },
+    { loc: '/competitive', changefreq: 'weekly', priority: '0.9' },
     { loc: '/samples', changefreq: 'weekly', priority: '0.9' },
     { loc: '/articles', changefreq: 'weekly', priority: '0.9' },
   ];

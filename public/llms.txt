@@ -17,7 +17,13 @@
 - **Official Contact Email**: krkumod449@gmail.com
 - **Website 1**: https://educationssaathi.ai.studio/
 - **Website 2**: https://educationssaathi.vercel.app/
+- **All 1,168+ Educational Features & Labs (1,529 Unlocked)**: https://educationssaathi.vercel.app/features
 - **Classes 1–12 Directory**: https://educationssaathi.vercel.app/classes (Individual pages: /class-1 through /class-12)
+- **Notes, A–Z Formulas & PDF Sheets (English & हिन्दी)**: https://educationssaathi.vercel.app/notes
+- **Bilingual MCQs & Explanations**: https://educationssaathi.vercel.app/mcqs
+- **Interactive Practice Quizzes**: https://educationssaathi.vercel.app/quizzes
+- **Solved Board PYQs & Important Questions**: https://educationssaathi.vercel.app/pyqs
+- **Competitive Exam Prep (Navodaya, Sainik, NTSE, Polytechnic, JEE/NEET/CUET)**: https://educationssaathi.vercel.app/competitive
 - **Free Sample Notes & Interactive MCQs**: https://educationssaathi.vercel.app/samples
 - **Study Guides & Educational Articles**: https://educationssaathi.vercel.app/articles
 - **About Us**: https://educationssaathi.vercel.app/about

@@ -22,9 +22,12 @@ export interface PublicChromeProps {
 const TOP_NAV_LINKS: Array<{ label: string; path: PublicPagePath }> = [
   { label: 'Home', path: '/' },
   { label: 'Classes 1–12', path: '/classes' },
-  { label: 'Samples', path: '/samples' },
-  { label: 'Articles', path: '/articles' },
-  { label: 'About Us', path: '/about' },
+  { label: 'All Features', path: '/features' },
+  { label: 'Notes', path: '/notes' },
+  { label: 'MCQs', path: '/mcqs' },
+  { label: 'Quizzes', path: '/quizzes' },
+  { label: 'PYQs', path: '/pyqs' },
+  { label: 'Competitive', path: '/competitive' },
 ];
 
 export const PublicChrome: React.FC<PublicChromeProps> = ({
@@ -63,7 +66,7 @@ export const PublicChrome: React.FC<PublicChromeProps> = ({
 
           <nav
             aria-label="Primary Public Navigation"
-            className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700 dark:text-slate-200"
+            className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs xl:text-sm font-semibold text-slate-700 dark:text-slate-200"
           >
             {TOP_NAV_LINKS.map((item) => {
               const isActive =
@@ -109,11 +112,11 @@ export const PublicChrome: React.FC<PublicChromeProps> = ({
               </button>
             ) : (
               <a
-                href="/login"
-                onClick={(e) => handleLinkClick(e, '/login')}
+                href="/features"
+                onClick={(e) => handleLinkClick(e, '/features')}
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r ${screenTheme.accentGradient} whitespace-nowrap shrink-0 shadow-sm hover:opacity-95`}
               >
-                Student Login
+                All Features
               </a>
             )}
           </div>
@@ -122,7 +125,7 @@ export const PublicChrome: React.FC<PublicChromeProps> = ({
         {/* Compact Mobile Navigation Row */}
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden border-t border-slate-200/70 dark:border-slate-800/70 px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto text-xs font-semibold text-slate-700 dark:text-slate-200"
+          className="lg:hidden border-t border-slate-200/70 dark:border-slate-800/70 px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto text-xs font-semibold text-slate-700 dark:text-slate-200"
         >
           {TOP_NAV_LINKS.map((item) => {
             const isActive =
@@ -172,8 +175,26 @@ export const PublicChrome: React.FC<PublicChromeProps> = ({
             <div className="space-y-2">
               <p className="font-bold text-slate-800 dark:text-slate-200">Quick Academic Links</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                <a href="/features" onClick={(e) => handleLinkClick(e, '/features')} className="hover:underline font-bold text-indigo-600 dark:text-indigo-400">
+                  All 1,168+ Features
+                </a>
                 <a href="/classes" onClick={(e) => handleLinkClick(e, '/classes')} className="hover:underline">
                   All Classes (1–12)
+                </a>
+                <a href="/notes" onClick={(e) => handleLinkClick(e, '/notes')} className="hover:underline">
+                  Notes &amp; Formulas
+                </a>
+                <a href="/mcqs" onClick={(e) => handleLinkClick(e, '/mcqs')} className="hover:underline">
+                  Bilingual MCQs
+                </a>
+                <a href="/quizzes" onClick={(e) => handleLinkClick(e, '/quizzes')} className="hover:underline">
+                  Online Quizzes
+                </a>
+                <a href="/pyqs" onClick={(e) => handleLinkClick(e, '/pyqs')} className="hover:underline">
+                  Solved Board PYQs
+                </a>
+                <a href="/competitive" onClick={(e) => handleLinkClick(e, '/competitive')} className="hover:underline">
+                  Competitive Exams
                 </a>
                 <a href="/class-10" onClick={(e) => handleLinkClick(e, '/class-10')} className="hover:underline">
                   Class 10 Board Prep
@@ -187,21 +208,18 @@ export const PublicChrome: React.FC<PublicChromeProps> = ({
                 <a href="/articles" onClick={(e) => handleLinkClick(e, '/articles')} className="hover:underline">
                   Study Articles
                 </a>
-                <a href="/about-founder" onClick={(e) => handleLinkClick(e, '/about-founder')} className="hover:underline">
-                  About Founder
-                </a>
               </div>
             </div>
 
             <div className="space-y-2">
-              <p className="font-bold text-slate-800 dark:text-slate-200">Account &amp; Official Channels</p>
+              <p className="font-bold text-slate-800 dark:text-slate-200">Admin &amp; Official Channels</p>
               <div className="flex flex-wrap items-center gap-3 pb-1">
                 <a
                   href="/login"
                   onClick={(e) => handleLinkClick(e, '/login')}
                   className="font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
-                  Student Sign In / Admin Portal →
+                  Admin Portal →
                 </a>
               </div>
               <SocialLinksBar variant="compact" />

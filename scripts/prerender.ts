@@ -5,8 +5,14 @@ import type { AdSenseConfig } from '../src/types.ts';
 
 const PRERENDER_ROUTES: string[] = [
   '/',
+  '/features',
   '/classes',
   ...Array.from({ length: 12 }, (_, i) => `/class-${i + 1}`),
+  '/notes',
+  '/mcqs',
+  '/quizzes',
+  '/pyqs',
+  '/competitive',
   '/samples',
   '/articles',
   '/about',

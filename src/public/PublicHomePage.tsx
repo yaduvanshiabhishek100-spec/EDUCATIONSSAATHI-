@@ -5,8 +5,6 @@ import {
   CheckCircle2,
   FileText,
   GraduationCap,
-  HelpCircle,
-  Lock,
   Sparkles,
   XCircle,
 } from 'lucide-react';
@@ -72,18 +70,18 @@ export const PublicHomePage: React.FC<PublicHomePageProps> = ({
               <ArrowRight className="w-4 h-4" />
             </a>
             <a
+              href="/features"
+              onClick={(e) => handleLinkClick(e, '/features')}
+              className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-extrabold transition-colors"
+            >
+              All 1,168+ Features Unlocked
+            </a>
+            <a
               href="/samples"
               onClick={(e) => handleLinkClick(e, '/samples')}
               className="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-bold border border-white/25 transition-colors"
             >
               Try Free Sample MCQs
-            </a>
-            <a
-              href="/login"
-              onClick={(e) => handleLinkClick(e, '/login')}
-              className="px-5 py-3 rounded-xl bg-slate-950/35 hover:bg-slate-950/50 text-white text-sm font-bold border border-white/20 transition-colors"
-            >
-              Student / Admin Sign In
             </a>
           </div>
         </div>
@@ -145,6 +143,73 @@ export const PublicHomePage: React.FC<PublicHomePageProps> = ({
               <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
                 {cls.subjects.slice(0, 4).join(' · ')}
               </p>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* Open Public Study Library Links */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+            Free Bilingual Study Library (No Login Required)
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Direct public access to English and हिन्दी medium Notes, A–Z Formulas, MCQs, Practice Quizzes, Board PYQs &amp; Competitive Prep.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[
+            {
+              path: '/features' as PublicPagePath,
+              title: 'All 1,168+ Features Directory',
+              desc: '1,529 unlocked tools, 52+ Edu Labs & 118-Element Periodic Table',
+            },
+            {
+              path: '/notes' as PublicPagePath,
+              title: 'Notes & A–Z Formulas',
+              desc: 'Chapter notes in English & हिन्दी + printable study sheets',
+            },
+            {
+              path: '/mcqs' as PublicPagePath,
+              title: 'Bilingual MCQ Bank',
+              desc: 'Solved MCQs with instant answers & detailed explanations',
+            },
+            {
+              path: '/quizzes' as PublicPagePath,
+              title: 'Online Practice Quizzes',
+              desc: 'Class 1–12 mock quizzes with live scoring & review',
+            },
+            {
+              path: '/pyqs' as PublicPagePath,
+              title: 'Solved PYQs & Q&A',
+              desc: 'CBSE, UP, Bihar & Jharkhand Board previous papers',
+            },
+            {
+              path: '/competitive' as PublicPagePath,
+              title: 'Competitive Prep',
+              desc: 'Navodaya, Sainik, NTSE, Polytechnic, JEE, NEET & CUET',
+            },
+          ].map((hub) => (
+            <a
+              key={hub.path}
+              href={hub.path}
+              onClick={(e) => handleLinkClick(e, hub.path)}
+              className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-500 transition-colors space-y-2 flex flex-col justify-between group"
+            >
+              <div className="space-y-1.5">
+                <p className="text-sm font-extrabold text-indigo-700 dark:text-indigo-300 group-hover:underline">
+                  {hub.title}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {hub.desc}
+                </p>
+              </div>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 pt-1">
+                <span>Open</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
             </a>
           ))}
         </div>
@@ -229,12 +294,12 @@ export const PublicHomePage: React.FC<PublicHomePageProps> = ({
                   <span>Open Class {ch.classNum} Previews</span>
                 </a>
                 <a
-                  href="/login"
-                  onClick={(e) => handleLinkClick(e, '/login')}
+                  href="/notes"
+                  onClick={(e) => handleLinkClick(e, '/notes')}
                   className="text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-indigo-600 inline-flex items-center gap-1"
                 >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Sign in for full notes &amp; PYQs</span>
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Open Notes &amp; Formulas →</span>
                 </a>
               </div>
             </article>
@@ -399,20 +464,27 @@ export const PublicHomePage: React.FC<PublicHomePageProps> = ({
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-              Student Dashboard, AI Tutor &amp; Full Study Vault
+              All 1,168+ Features, Notes, MCQs &amp; PYQs Unlocked
             </h2>
           </div>
           <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-            Sign in with Google to save your Class &amp; Board preferences, track completed chapters, use Doubt Saathi AI, and access verified full 10-page notes, 20-MCQ chapter tests, and 10-Year Solved PYQs inside the Student Dashboard.
+            Browse bilingual Class 1–12 chapter notes, A–Z formulas, interactive MCQs, timed practice quizzes, solved board PYQs, and the 118-element periodic table openly without login.
           </p>
           <div className="pt-1 flex flex-wrap items-center gap-3">
             <a
-              href="/login"
-              onClick={(e) => handleLinkClick(e, '/login')}
+              href="/features"
+              onClick={(e) => handleLinkClick(e, '/features')}
               className={`px-4 py-2.5 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r ${screenTheme.accentGradient} inline-flex items-center gap-2 shadow-sm`}
             >
-              <HelpCircle className="w-4 h-4" />
-              <span>Open Student / Admin Login</span>
+              <Sparkles className="w-4 h-4" />
+              <span>Explore All 1,168+ Features</span>
+            </a>
+            <a
+              href="/notes"
+              onClick={(e) => handleLinkClick(e, '/notes')}
+              className="text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:underline"
+            >
+              Notes &amp; Formulas →
             </a>
           </div>
         </div>

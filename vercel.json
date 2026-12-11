@@ -54,6 +54,58 @@
       "destination": "/samples/index.html"
     },
     {
+      "source": "/features",
+      "destination": "/features/index.html"
+    },
+    {
+      "source": "/features/",
+      "destination": "/features/index.html"
+    },
+    {
+      "source": "/all-features",
+      "destination": "/features/index.html"
+    },
+    {
+      "source": "/notes",
+      "destination": "/notes/index.html"
+    },
+    {
+      "source": "/notes/",
+      "destination": "/notes/index.html"
+    },
+    {
+      "source": "/mcqs",
+      "destination": "/mcqs/index.html"
+    },
+    {
+      "source": "/mcqs/",
+      "destination": "/mcqs/index.html"
+    },
+    {
+      "source": "/quizzes",
+      "destination": "/quizzes/index.html"
+    },
+    {
+      "source": "/quizzes/",
+      "destination": "/quizzes/index.html"
+    },
+    {
+      "source": "/pyqs",
+      "destination": "/pyqs/index.html"
+    },
+    {
+      "source": "/pyqs/",
+      "destination": "/pyqs/index.html"
+    },
+    {
+      "source": "/competitive",
+      "destination": "/competitive/index.html"
+    },
+    {
+      "source": "/competitive/",
+      "destination": "/competitive/index.html"
+    },
+    {
       "source": "/articles",
       "destination": "/articles/index.html"
     },
@@ -170,7 +222,7 @@
       "destination": "/disclaimer/index.html"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|classes(?:/|$)|samples(?:/|$)|articles(?:/|$)|login(?:/|$)|class-\\d{1,2}(?:/|$)|class/\\d{1,2}(?:/|$)|about-founder(?:/|$)|about(?:/|$)|contact(?:/|$)|privacy-policy(?:/|$)|terms-and-conditions(?:/|$)|disclaimer(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|Ads\\.txt|\\.well-known/ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
+      "source": "/((?!api/|assets/|src/assets/|features(?:/|$)|all-features(?:/|$)|classes(?:/|$)|notes(?:/|$)|mcqs(?:/|$)|quizzes(?:/|$)|pyqs(?:/|$)|competitive(?:/|$)|samples(?:/|$)|articles(?:/|$)|login(?:/|$)|class-\\d{1,2}(?:/|$)|class/\\d{1,2}(?:/|$)|about-founder(?:/|$)|about(?:/|$)|contact(?:/|$)|privacy-policy(?:/|$)|terms-and-conditions(?:/|$)|disclaimer(?:/|$)|favicon\\.ico|robots\\.txt|sitemap\\.xml|llms\\.txt|ads\\.txt|Ads\\.txt|\\.well-known/ads\\.txt|google[a-zA-Z0-9]+\\.html).*)",
       "destination": "/index.html"
     }
   ]

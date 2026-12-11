@@ -101,7 +101,13 @@ function buildRouteJsonLd(pathname: string, canonicalUrl: string, title: string,
     );
   } else if (norm !== '/') {
     const labelMap: Record<string, string> = {
+      '/features': 'All 1,168+ Features & Labs',
       '/classes': 'Classes 1-12',
+      '/notes': 'Notes & Formulas',
+      '/mcqs': 'MCQs & Solutions',
+      '/quizzes': 'Online Quizzes',
+      '/pyqs': 'Solved Board PYQs',
+      '/competitive': 'Competitive Exams',
       '/samples': 'Sample Notes & MCQs',
       '/articles': 'Educational Articles',
       '/about': 'About Us',
@@ -110,7 +116,7 @@ function buildRouteJsonLd(pathname: string, canonicalUrl: string, title: string,
       '/terms-and-conditions': 'Terms & Conditions',
       '/disclaimer': 'Disclaimer',
       '/about-founder': 'About Founder',
-      '/login': 'Sign In Portal',
+      '/login': 'Admin Portal',
     };
     breadcrumbItems.push({
       '@type': 'ListItem',
@@ -187,7 +193,7 @@ function buildRouteJsonLd(pathname: string, canonicalUrl: string, title: string,
           name: 'Can students and visitors browse Class 1 to 12 study resources without signing in?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. EducationSaathi provides free public Class 1-12 curriculum guides, chapter previews, formulas, sample MCQs, and educational articles without login. Student dashboards and full premium packs require sign-in.',
+            text: 'Yes. EducationSaathi provides free public Class 1-12 curriculum guides, chapter notes, formulas, MCQs, quizzes, PYQs, and 1,168+ educational features without login.',
           },
         },
         {
@@ -211,12 +217,10 @@ function buildRouteJsonLd(pathname: string, canonicalUrl: string, title: string,
 function renderPrivatePortalShell(pathname: string): string {
   const norm = normalizePublicPathname(pathname);
   const heading =
-    norm === '/admin'
-      ? 'EducationSaathi Admin Console'
-      : norm === '/payments'
-        ? 'EducationSaathi Payment Verification'
-        : 'Student & Admin Sign In — EducationSaathi';
-  return `<div class="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900 p-6"><main class="max-w-md w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3 text-center"><h1 class="text-xl font-extrabold">${escapeAttr(heading)}</h1><p class="text-sm text-slate-600">Sign in via Google Student Auth or authorized Admin credentials to access your private workspace.</p><p class="text-xs text-slate-500"><a href="/" class="text-indigo-600 underline">Return to Public EducationSaathi Website</a></p></main></div>`;
+    norm === '/payments'
+      ? 'EducationSaathi Payment Verification'
+      : 'EducationSaathi Admin Portal';
+  return `<div class="min-h-screen flex items-center justify-center bg-slate-50 text-slate-900 p-6"><main class="max-w-md w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3 text-center"><h1 class="text-xl font-extrabold">${escapeAttr(heading)}</h1><p class="text-sm text-slate-600">Authorized Admin credentials are required to access the management console. Public Classes 1–12 study materials remain open without login.</p><p class="text-xs text-slate-500"><a href="/" class="text-indigo-600 underline">Return to Public EducationSaathi Website</a></p></main></div>`;
 }
 
 export interface RenderDocumentOptions {

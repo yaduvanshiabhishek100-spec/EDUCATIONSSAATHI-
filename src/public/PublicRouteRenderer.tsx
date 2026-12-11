@@ -13,6 +13,11 @@ import {
 } from './PublicClassesPages.tsx';
 import { PublicSamplesPage } from './PublicSamplesPage.tsx';
 import { PublicArticlesPage } from './PublicArticlesPage.tsx';
+import { PublicNotesPage } from './PublicNotesPage.tsx';
+import { PublicMcqsAndQuizzesPage } from './PublicMcqsAndQuizzesPage.tsx';
+import { PublicPyqsPage } from './PublicPyqsPage.tsx';
+import { PublicCompetitivePage } from './PublicCompetitivePage.tsx';
+import { PublicFeaturesPage } from './PublicFeaturesPage.tsx';
 import { PublicLegalPages } from '../components/PublicLegalPages.tsx';
 import { FounderAboutPage } from '../components/FounderAboutPage.tsx';
 import type { AdSenseConfig } from '../types.ts';
@@ -87,6 +92,44 @@ export const PublicRouteRenderer: React.FC<PublicRouteRendererProps> = ({
         <PublicClassesDirectoryPage
           screenThemeId={screenThemeId}
           onNavigatePath={onNavigatePath}
+        />
+      ) : norm === '/features' ? (
+        <PublicFeaturesPage
+          screenThemeId={screenThemeId}
+          onNavigatePath={onNavigatePath}
+          adsenseConfig={adsenseConfig}
+        />
+      ) : norm === '/notes' ? (
+        <PublicNotesPage
+          screenThemeId={screenThemeId}
+          onNavigatePath={onNavigatePath}
+          adsenseConfig={adsenseConfig}
+        />
+      ) : norm === '/mcqs' ? (
+        <PublicMcqsAndQuizzesPage
+          mode="mcqs"
+          screenThemeId={screenThemeId}
+          onNavigatePath={onNavigatePath}
+          adsenseConfig={adsenseConfig}
+        />
+      ) : norm === '/quizzes' ? (
+        <PublicMcqsAndQuizzesPage
+          mode="quizzes"
+          screenThemeId={screenThemeId}
+          onNavigatePath={onNavigatePath}
+          adsenseConfig={adsenseConfig}
+        />
+      ) : norm === '/pyqs' ? (
+        <PublicPyqsPage
+          screenThemeId={screenThemeId}
+          onNavigatePath={onNavigatePath}
+          adsenseConfig={adsenseConfig}
+        />
+      ) : norm === '/competitive' ? (
+        <PublicCompetitivePage
+          screenThemeId={screenThemeId}
+          onNavigatePath={onNavigatePath}
+          adsenseConfig={adsenseConfig}
         />
       ) : norm === '/samples' ? (
         <PublicSamplesPage
